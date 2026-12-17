@@ -13,6 +13,7 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 - Asset and finding deduplication during imports.
 - Severity normalization and explainable risk scoring.
 - Remediation command center with severity-based SLA targets, overdue tracking, and deadline management.
+- Evidence timeline showing the actor, timestamp, asset, and status transition for remediation changes.
 - Remediation status, assignee, and due-date tracking.
 - Dashboard summaries and PDF/CSV exports.
 - API hardening, upload limits, and automated tests.
