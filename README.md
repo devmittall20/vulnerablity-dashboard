@@ -8,7 +8,7 @@ A defensive vulnerability-management dashboard for importing authorized scanner 
 
 - Private organization workspace created at public signup; new user is OWNER only within that workspace.
 - Organization-scoped membership roles: OWNER, ADMIN, ANALYST, MEMBER.
-- Secure, expiring, single-use invitations and verified workspace switching.
+- Secure, expiring, single-use invitations with a Workspace & Team page, authenticated acceptance flow, and verified workspace switching.
 - Server-side tenant scoping for assets, scans, findings, vulnerability metadata, audit history, members, dashboard aggregates, assignments, and exports.
 - Import XML/Nessus and CSV vulnerability reports.
 - Explainable risk-priority view using CVSS, asset criticality, and exposure.
