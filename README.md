@@ -71,7 +71,7 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 - Keep `.env` private and use a long, random JWT secret.
 - Run behind HTTPS in production.
 - Configure `CLIENT_ORIGIN` to exact trusted origins.
-- Use a managed database and backups before production deployment.
+- The checked-in Prisma schema currently targets SQLite for local development. Before a concurrent production deployment, migrate and test the Prisma provider against a managed database, then configure backups and least-privilege credentials.
 - Tokens are kept in application memory; a page refresh signs the user out.
 - Uploaded reports may contain sensitive infrastructure information. Restrict access and retention.
 - Review `SECURITY.md` before deploying.
