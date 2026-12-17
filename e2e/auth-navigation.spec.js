@@ -21,9 +21,12 @@ async function registerAndLogin(page, name, email) {
   await page.getByPlaceholder('John Doe').fill(name);
   await page.getByPlaceholder('analyst@company.com').fill(email);
   await page.getByPlaceholder('Min. 10 characters').fill(password);
+  const registrationResponse = page.waitForResponse(response =>
+    response.url().includes('/api/auth/register') && response.request().method() === 'POST'
+  );
   await page.getByRole('button', { name: 'Create Account' }).click();
-  await expect(page.getByText('Account created! Redirecting to login...')).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 });
+  expect((await registrationResponse).status()).toBe(201);
+  await expect(page).toHaveURL(/\\/login$/, { timeout: 10_000 });
   return signIn(page, email);
 }
 
@@ -178,11 +181,32 @@ test('workspace owner can invite a teammate who accepts through the invitation p
   expect(inviteUrl).toContain('/accept-invitation?token=');
 
   const inviteePage = await page.context().newPage();
-  await registerAndLogin(inviteePage, 'Workspace Invitee', inviteeEmail);
+  // Open the invite before authentication so the protected-route destination
+  // is carried through registration and login.
   await inviteePage.goto(inviteUrl);
+  await expect(inviteePage).toHaveURL(/\\/login$/, { timeout: 10_000 });
+  await inviteePage.getByRole('link', { name: 'Create one' }).click();
+  await expect(inviteePage).toHaveURL(/\\/register$/);
+  await inviteePage.getByPlaceholder('John Doe').fill('Workspace Invitee');
+  await inviteePage.getByPlaceholder('analyst@company.com').fill(inviteeEmail);
+  await inviteePage.getByPlaceholder('Min. 10 characters').fill(password);
+  const registrationResponse = inviteePage.waitForResponse(response =>
+    response.url().includes('/api/auth/register') && response.request().method() === 'POST'
+  );
+  await inviteePage.getByRole('button', { name: 'Create Account' }).click();
+  expect((await registrationResponse).status()).toBe(201);
+  await expect(inviteePage).toHaveURL(/\\/login$/, { timeout: 10_000 });
+  const loginResponse = inviteePage.waitForResponse(response =>
+    response.url().includes('/api/auth/login') && response.request().method() === 'POST'
+  );
+  await inviteePage.getByPlaceholder('analyst@company.com').fill(inviteeEmail);
+  await inviteePage.getByPlaceholder('••••••••').fill(password);
+  await inviteePage.getByRole('button', { name: 'Sign In' }).click();
+  expect((await loginResponse).status()).toBe(200);
+  await expect(inviteePage).toHaveURL(/\\/accept-invitation\\?token=/, { timeout: 10_000 });
   await expect(inviteePage.getByRole('heading', { name: 'Join a workspace' })).toBeVisible();
   await inviteePage.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(inviteePage).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
+  await expect(inviteePage).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
   await expect(inviteePage.locator('#workspace-switcher')).toBeVisible();
   await expect(inviteePage.getByText('MEMBER', { exact: true })).toBeVisible();
 });
