@@ -24,6 +24,11 @@
 - `dashboard.controller.js`: aggregate metrics.
 - `report.controller.js`: PDF and CSV exports.
 - `db.js`: shared Prisma Client.
+- `app.js`: Express application composition, exported independently from the process listener so API integration tests can exercise the real middleware and routes.
+
+## Workspace and authorization boundary
+
+The current data model is a **single shared workspace**, not multi-tenant. Authenticated users can view the shared asset, finding, dashboard, audit, user-directory, and report data. ADMIN / ANALYST roles are required for scanner imports; ordinary MEMBER accounts can still update remediation fields. This is appropriate only for a trusted team that intentionally shares one workspace. Do not deploy this as an organization-isolated SaaS service. Tenant isolation and object-level authorization are not implemented and must be designed and tested before multi-organization use.
 
 ## Data model
 Users import scans. Scans connect to asset-vulnerability records. Asset-vulnerability records link assets and normalized vulnerability definitions and retain remediation state, assignee, due date, and risk score. Remediation history records status changes.
