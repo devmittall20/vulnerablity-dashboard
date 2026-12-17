@@ -42,7 +42,7 @@ jobs:
         run: RUN_DB_INTEGRATION=true npm run test:integration
       - name: Build frontend
         run: npm run build
-      - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers for cross-browser tests
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Run browser end-to-end tests
         run: npm run test:e2e
