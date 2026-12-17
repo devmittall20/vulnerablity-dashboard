@@ -32,11 +32,16 @@ async function main(){
    vuln=vuln?await tx.vulnerability.update({where:{id:vuln.id},data}):await tx.vulnerability.create({data});
    const asset=assets[item.asset];
    const due=new Date();due.setDate(due.getDate()+item.days);
-   await tx.assetVulnerability.upsert({
+   const link=await tx.assetVulnerability.upsert({
     where:{asset_id_vulnerability_id:{asset_id:asset.id,vulnerability_id:vuln.id}},
     update:{scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)},
     create:{asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}
    });
+   if(item.status!=='Open'){
+    const note='SYNTHETIC DEMO EVENT — illustrative remediation workflow only.';
+    const prior=await tx.remediationHistory.findFirst({where:{asset_vuln_id:link.id,notes:note}});
+    if(!prior)await tx.remediationHistory.create({data:{asset_vuln_id:link.id,changed_by:user.id,old_status:'Open',new_status:item.status,notes:note}});
+   }
   }
  });
  console.log('Synthetic demo dataset created/updated. All demo findings are explicitly labelled DEMO and use reserved documentation IP ranges.');
