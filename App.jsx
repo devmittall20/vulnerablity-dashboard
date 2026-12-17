@@ -11,6 +11,7 @@ import Assets from './Assets';
 import Scans from './Scans';
 import RiskIntelligence from './RiskIntelligence';
 import RemediationCenter from './RemediationCenter';
+import AuditTimeline from './AuditTimeline';
 import Sidebar from './Sidebar';
 import { Toaster } from 'react-hot-toast';
 
@@ -62,6 +63,7 @@ function App() {
           <Route path="/scans" element={<ProtectedRoute><DashboardLayout><Scans /></DashboardLayout></ProtectedRoute>} />
           <Route path="/risk-intelligence" element={<ProtectedRoute><DashboardLayout><RiskIntelligence /></DashboardLayout></ProtectedRoute>} />
           <Route path="/remediation" element={<ProtectedRoute><DashboardLayout><RemediationCenter /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/audit" element={<ProtectedRoute><DashboardLayout><AuditTimeline /></DashboardLayout></ProtectedRoute>} />
           <Route 
             path="/vulnerabilities" 
             element={
