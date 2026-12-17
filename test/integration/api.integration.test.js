@@ -83,7 +83,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     form.append('scannerName', 'integration-csv');
     form.append('fileType', 'csv');
     form.append('file', new Blob([
-      'IP,Hostname,Title,CVE,Severity,CVSS\\n192.0.2.45,imported-demo,Imported demo finding,CVE-2026-1234,High,8.1'
+      'IP,Hostname,Title,CVE,Severity,CVSS\n192.0.2.45,imported-demo,Imported demo finding,CVE-2026-1234,High,8.1'
     ], { type: 'text/csv' }), 'integration.csv');
     const importResponse = await request('/api/scans/import', {
       method: 'POST',
