@@ -17,7 +17,8 @@
     "db:push": "prisma db push",
     "admin:promote": "node promote-admin.js",
     "demo:seed": "node demo-seed.js",
-    "test:integration": "node --test test/integration/*.test.js"
+    "test:integration": "node --test test/integration/*.test.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
@@ -46,7 +47,8 @@
     "concurrently": "^9.1.2",
     "nodemon": "^3.1.7",
     "prisma": "5.22.0",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "@playwright/test": "^1.56.1"
   },
   "prisma": {
     "schema": "schema.prisma"
