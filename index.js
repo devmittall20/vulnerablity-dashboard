@@ -2,30 +2,35 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const authRoutes = require('./routes/auth.routes');
-const scanRoutes = require('./routes/scan.routes');
-const vulnRoutes = require('./routes/vuln.routes');
-const userRoutes = require('./routes/user.routes');
-const dashboardRoutes = require('./routes/dashboard.routes');
-const reportRoutes = require('./routes/report.routes');
+const rateLimit = require('express-rate-limit');
+const authRoutes = require('./auth.routes');
+const scanRoutes = require('./scan.routes');
+const vulnRoutes = require('./vuln.routes');
+const userRoutes = require('./user.routes');
+const dashboardRoutes = require('./dashboard.routes');
+const reportRoutes = require('./report.routes');
+require('./config');
 
 const app = express();
-
-// Security and Middleware
+app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors());
-app.use(express.json());
-
-// Routes
-app.use('/api/auth', authRoutes);
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(v => v.trim());
+app.use(cors({ origin: allowedOrigins, credentials: false }));
+app.use(express.json({ limit: '100kb' }));
+app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false }), authRoutes);
 app.use('/api/scans', scanRoutes);
 app.use('/api/vulnerabilities', vulnRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled request error:', err);
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ message: 'Upload exceeds the configured file size limit.' });
+  return res.status(err.status || 500).json({ message: err.status && err.status < 500 ? err.message : 'Internal server error.' });
 });
+const PORT = Number(process.env.PORT) || 5000;
+const server = app.listen(PORT, () => console.log(`API listening on port ${PORT}`));
+const shutdown = async () => { server.close(); await require('./db').$disconnect(); process.exit(0); };
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
