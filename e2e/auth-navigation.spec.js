@@ -33,9 +33,14 @@ test('unauthenticated visitors are redirected away from protected pages', async 
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
-test('a MEMBER can register, navigate, and is denied scanner imports', async ({ page }) => {
+test('a workspace MEMBER can navigate and is denied scanner imports', async ({ page }) => {
   const email = `browser-member-${Date.now()}@example.test`;
-  const session = await registerAndLogin(page, 'Browser Member', email);
+  await registerAndLogin(page, 'Browser Member', email);
+  const member = await prisma.user.findUnique({ where: { email } });
+  const membership = await prisma.organizationMembership.findFirst({ where: { user_id: member.id } });
+  await prisma.organizationMembership.update({ where: { id: membership.id }, data: { role: 'MEMBER' } });
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  const session = await signIn(page, email);
 
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await expect(page.getByText('MEMBER', { exact: true })).toBeVisible();
@@ -84,7 +89,9 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   const scansBeforeResponse = await page.request.get(`${apiBase}/api/scans`, { headers: authHeaders });
   expect(scansBeforeResponse.ok()).toBeTruthy();
   const scansBefore = await scansBeforeResponse.json();
-  await prisma.user.update({ where: { email }, data: { role: 'ANALYST' } });
+  const analystUser = await prisma.user.findUnique({ where: { email } });
+  const analystMembership = await prisma.organizationMembership.findFirst({ where: { user_id: analystUser.id } });
+  await prisma.organizationMembership.update({ where: { id: analystMembership.id }, data: { role: 'ANALYST' } });
 
   // Refresh the session so the newly assigned role is reflected in the signed token.
   await page.getByRole('button', { name: 'Sign Out' }).click();
