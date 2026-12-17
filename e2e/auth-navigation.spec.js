@@ -119,11 +119,11 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   await expect(page.getByRole('heading', { name: 'Reporting & Analytics' })).toBeVisible();
   const pdfDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF Report' }).click();
-  expect((await pdfDownload).suggestedFilename()).toMatch(/\\.pdf$/i);
+  expect((await pdfDownload).suggestedFilename()).toMatch(/\.pdf$/i);
 
   const csvDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download CSV Report' }).click();
-  expect((await csvDownload).suggestedFilename()).toMatch(/\\.csv$/i);
+  expect((await csvDownload).suggestedFilename()).toMatch(/\.csv$/i);
 });
 
 test('authenticated core pages remain usable at a narrow mobile viewport', async ({ page }) => {
