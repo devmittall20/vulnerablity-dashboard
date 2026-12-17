@@ -17,8 +17,8 @@ const uploadScan=async(req,res)=>{
     let asset=await tx.asset.findFirst({where:{organization_id:req.user.orgId,ip_address:item.asset.ip_address}});
     if(!asset)asset=await tx.asset.create({data:{organization_id:req.user.orgId,ip_address:item.asset.ip_address,hostname:item.asset.hostname,os:item.asset.os||null}});
     else asset=await tx.asset.update({where:{id:asset.id},data:{hostname:item.asset.hostname,os:item.asset.os||undefined}});
-    let vuln=await tx.vulnerability.findFirst({where:{title:item.vulnerability.title,cve_id:item.vulnerability.cve_id}});
-    if(!vuln)vuln=await tx.vulnerability.create({data:{title:item.vulnerability.title,cve_id:item.vulnerability.cve_id,severity:item.vulnerability.severity||getSeverityFromCVSS(item.vulnerability.cvss_score),cvss_score:item.vulnerability.cvss_score,description:item.vulnerability.description,remediation_steps:item.vulnerability.remediation_steps,tags:generateTags(item.vulnerability.description)}});
+    let vuln=await tx.vulnerability.findFirst({where:{organization_id:req.user.orgId,title:item.vulnerability.title,cve_id:item.vulnerability.cve_id}});
+    if(!vuln)vuln=await tx.vulnerability.create({data:{organization_id:req.user.orgId,title:item.vulnerability.title,cve_id:item.vulnerability.cve_id,severity:item.vulnerability.severity||getSeverityFromCVSS(item.vulnerability.cvss_score),cvss_score:item.vulnerability.cvss_score,description:item.vulnerability.description,remediation_steps:item.vulnerability.remediation_steps,tags:generateTags(item.vulnerability.description)}});
     const risk=calculateRiskScore(vuln.cvss_score,asset.criticality,asset.exposure);
     const existing=await tx.assetVulnerability.findFirst({where:{organization_id:req.user.orgId,asset_id:asset.id,vulnerability_id:vuln.id}});
     if(!existing){await tx.assetVulnerability.create({data:{organization_id:req.user.orgId,asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scan.id,status:'Open',risk_score:risk}});created++;}
