@@ -52,15 +52,30 @@ test('API integration: authentication, authorization boundary, and remediation a
     const loginBody = await login.json();
     assert.ok(loginBody.token);
 
-    const assetsResponse = await request('/api/assets', { headers: { authorization: `Bearer ${loginBody.token}` } });
+    const authHeaders = { authorization: `Bearer ${loginBody.token}` };
+    const assetsResponse = await request('/api/assets', { headers: authHeaders });
     assert.equal(assetsResponse.status, 200);
     assert.deepEqual(await assetsResponse.json(), []);
+
+    const dashboardResponse = await request('/api/dashboard/stats', { headers: authHeaders });
+    assert.equal(dashboardResponse.status, 200);
+    const usersResponse = await request('/api/users', { headers: authHeaders });
+    assert.equal(usersResponse.status, 200);
+    const listedUsers = await usersResponse.json();
+    assert.equal(listedUsers.length, 1);
+    assert.equal(listedUsers[0].email, undefined, 'user directory does not expose email addresses');
+
+    const importDenied = await request('/api/scans/import', {
+      method: 'POST',
+      headers: authHeaders
+    });
+    assert.equal(importDenied.status, 403, 'MEMBER users cannot import scanner reports');
 
     const user = await prisma.user.findUnique({ where: { email: 'integration@example.test' } });
     const asset = await prisma.asset.create({ data: { hostname: 'integration-host', ip_address: '192.0.2.44' } });
     const scan = await prisma.scan.create({ data: { scanner_name: 'integration-test', imported_by: user.id } });
     const vulnerability = await prisma.vulnerability.create({
-      data: { title: 'Integration test finding', description: 'Synthetic test record only', severity: 'High', cvss_score: 8.1 }
+      data: { title: '=SUM(1,1)', description: 'Synthetic test record only', severity: 'High', cvss_score: 8.1 }
     });
     const finding = await prisma.assetVulnerability.create({
       data: { asset_id: asset.id, vulnerability_id: vulnerability.id, scan_id: scan.id, status: 'Open', risk_score: 7.5 }
@@ -79,7 +94,17 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(history[0].new_status, 'In Progress');
     assert.equal(history[0].changed_by, user.id);
 
-    const auditResponse = await request('/api/audit', { headers: { authorization: `Bearer ${loginBody.token}` } });
+    const csvResponse = await request('/api/reports/download?type=csv', { headers: authHeaders });
+    assert.equal(csvResponse.status, 200);
+    const csvText = await csvResponse.text();
+    assert.match(csvText, /'=SUM\\(1,1\\)/, 'CSV export neutralizes spreadsheet formula prefixes');
+
+    const pdfResponse = await request('/api/reports/download?type=pdf', { headers: authHeaders });
+    assert.equal(pdfResponse.status, 200);
+    assert.match(pdfResponse.headers.get('content-type'), /application\\/pdf/);
+    assert.ok((await pdfResponse.arrayBuffer()).byteLength > 0);
+
+    const auditResponse = await request('/api/audit', { headers: authHeaders });
     assert.equal(auditResponse.status, 200);
     const audit = await auditResponse.json();
     assert.equal(audit.length, 1);
