@@ -1,13 +1,13 @@
 import React, { useContext } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, AuthContext } from './context/AuthContext';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import ImportScan from './pages/ImportScan';
-import Vulnerabilities from './pages/Vulnerabilities';
-import Reports from './pages/Reports';
-import Sidebar from './components/Sidebar';
+import { AuthProvider, AuthContext } from './AuthContext';
+import Login from './Login';
+import Register from './Register';
+import Dashboard from './Dashboard';
+import ImportScan from './ImportScan';
+import Vulnerabilities from './Vulnerabilities';
+import Reports from './Reports';
+import Sidebar from './Sidebar';
 import { Toaster } from 'react-hot-toast';
 
 const ProtectedRoute = ({ children }) => {
