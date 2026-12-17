@@ -128,7 +128,7 @@ const Login = () => {
 
           <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Don't have an account?{' '}
-            <Link to="/register" style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
+            <Link to="/register" state={{ from: location.state?.from }} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
               Create one
             </Link>
           </div>
