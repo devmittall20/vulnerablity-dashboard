@@ -7,15 +7,20 @@ All API endpoints are prefixed with `/api`. Protected endpoints require `Authori
 | GET | `/health` | Public | API health |
 | POST | `/auth/register` | Public, rate-limited | Create MEMBER account |
 | POST | `/auth/login` | Public, rate-limited | Issue short-lived token |
-| GET | `/dashboard/stats` | Authenticated | Dashboard metrics |
-| GET | `/assets` | Authenticated | Asset inventory and active-risk summaries |
-| GET | `/scans` | Authenticated | Recent scan import history (latest 100) |
-| GET | `/vulnerabilities` | Authenticated | List findings with assets |
-| PUT | `/vulnerabilities/:id` | Authenticated | Update status, assignee, due date |
-| GET | `/users` | Authenticated | List assignable user names and IDs |
-| POST | `/scans/import` | ADMIN / ANALYST | Import XML or CSV report |
+| GET | `/dashboard/stats` | Authenticated, rate-limited | Dashboard metrics |
+| GET | `/audit` | Authenticated, rate-limited | Latest 200 remediation status events |
+| GET | `/assets` | Authenticated, rate-limited | Shared workspace asset inventory and active-risk summaries |
+| GET | `/scans` | Authenticated, rate-limited | Recent shared workspace scan import history (latest 100) |
+| GET | `/vulnerabilities` | Authenticated, rate-limited | Shared workspace findings with assets |
+| PUT | `/vulnerabilities/:id` | Authenticated, rate-limited | Update shared workspace status, assignee, due date |
+| GET | `/users` | Authenticated, rate-limited | List assignable user names and IDs |
+| POST | `/scans/import` | ADMIN / ANALYST, rate-limited | Import XML or CSV report |
 | GET | `/reports/download?type=pdf` | Authenticated | Download executive PDF |
 | GET | `/reports/download?type=csv` | Authenticated | Download technical CSV |
+
+## Workspace security boundary
+
+The current application uses one shared workspace. All authenticated accounts can read shared assets, findings, dashboard data, audit events, user names/roles, and reports. MEMBER accounts can update remediation fields; only ADMIN / ANALYST accounts can import reports. This is not tenant isolation and must not be represented as a multi-tenant service.
 
 ## Registration body
 ```json
