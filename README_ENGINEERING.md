@@ -26,4 +26,4 @@ The project intentionally keeps the current application modules at the repositor
 - Keep changes on a feature branch and use pull requests for review.
 
 ## Administrator provisioning
-Create the account through the public registration flow, then run the promotion command in a trusted local environment with the exact account email set in `ADMIN_EMAIL`. Never expose this operation as a public endpoint.
+Create the account through the public registration flow, then set `ADMIN_EMAIL` to the exact account email and run `npm run admin:promote` in a trusted local environment. Never expose this operation as a public endpoint.
