@@ -1,33 +1,52 @@
 # Security Policy
 
-## Supported deployment
-Use the latest reviewed branch and deploy only behind HTTPS. Do not expose a development server directly to the public internet.
+## Supported status
 
-## Reporting
-Do not publish sensitive exploit details or real customer data in public issues. Contact the repository maintainer privately with a concise description, impact, and safe reproduction context.
+VulnTrack is a defensive vulnerability-management application for importing authorized scanner exports and coordinating remediation. The current repository is under active engineering review and is **not yet approved for production or multi-customer deployment**.
 
-## Safeguards
-- Public registration always creates a MEMBER account.
-- JWT signing fails closed when the secret is missing or too short.
-- Tokens expire after one hour and issuer/audience are validated.
-- Authentication endpoints are rate-limited.
-- Authenticated asset, scan, audit, vulnerability, user-directory, and dashboard reads are rate-limited; report exports and remediation updates have dedicated limits.
-- Helmet headers and a configurable CORS allowlist are enabled.
-- JSON bodies and scan uploads have size limits.
-- Uploads are temporary and cleaned up after processing.
-- Empty or unsupported scan exports are rejected; no fabricated findings are inserted.
-- Scan import and remediation history use database transactions.
-- CSV report cells beginning with spreadsheet formula characters are neutralized before export.
+Do not expose a development server directly to the public internet. Any deployment must use HTTPS, a reviewed production database and migration plan, backups with restore tests, least-privilege credentials, and operational monitoring.
 
-## Workspace boundary
+## Reporting a vulnerability
 
-The current release is a single shared workspace. Authenticated accounts share asset, finding, dashboard, audit, user-directory, and report data. Only ADMIN / ANALYST roles can import scanner reports; MEMBER users can still update remediation fields. This is not multi-tenant isolation. Do not use it to separate organizations or customers. A multi-tenant deployment requires organization membership, tenant-scoped database queries and exports, and object-level authorization tests.
+Do not publish credentials, private scan exports, customer data, IP addresses, or sensitive exploit details in public issues. Contact the repository maintainer privately with a concise description, impact, affected version/commit, and safe reproduction context. Use synthetic or sanitized data.
+
+## Implemented safeguards
+
+The production-readiness branch includes the following application-level controls; these are not a substitute for an independent security assessment:
+
+- Registration creates a private workspace and OWNER membership transactionally; the account's legacy role field is not used for authorization.
+- Workspace roles are OWNER, ADMIN, ANALYST, and MEMBER. Protected requests reload membership from the database rather than trusting role claims in a JWT.
+- Invitation tokens are random, stored as SHA-256 hashes, expire, require an exact account-email match, and are claimed atomically.
+- Authenticated data access, report exports, remediation updates, and scan imports are scoped to the active workspace in application queries.
+- JWT signing requires a configured secret of at least 32 characters; tokens have issuer, audience, and expiry validation.
+- Authentication and sensitive routes are rate-limited.
+- Helmet headers, an explicit CORS allowlist, JSON/upload limits, and temporary in-memory scan uploads are configured.
+- CSV export cells beginning with spreadsheet formula characters are neutralized.
+- Scan imports and remediation status/history updates use database transactions.
+- CI includes dependency auditing, Prisma validation, unit tests, database-backed API integration tests, frontend builds, and Playwright end-to-end tests. CodeQL analysis is configured.
+
+## Known limitations — release blockers
+
+- Tenant identifiers remain nullable on legacy-capable data models while the staged backfill is pending. Database-enforced tenant consistency, non-null constraints, and composite relation/uniqueness guarantees are not complete.
+- Application-level tenant filters and authorization tests do not by themselves prove database-level isolation.
+- SQLite is currently the configured database for local development and CI. A production database choice, reviewed versioned migrations, deployment configuration, backup/restore validation, and operational review are outstanding.
+- Invitation links are shared manually. Email delivery and invitation revocation UI are not configured.
+- Risk scores and remediation target windows are project heuristics, not certified risk ratings or compliance determinations.
+- Remediation history is application-level and is not tamper-proof.
+- The application imports scanner reports; it does not actively scan networks.
+- An open-source license has not yet been selected.
 
 ## Deployment checklist
-- Set a unique random JWT_SECRET (32+ characters).
-- Set NODE_ENV=production, CLIENT_ORIGIN, and a production database URL.
-- Use HTTPS, database backups, least-privilege credentials, and log retention controls.
-- Restrict administrator provisioning to a trusted operator.
-- Review dependency alerts and run unit plus database-backed API integration tests before release.
-- Run browser-based end-to-end checks and validate the production database migration plan before release.
-- Treat scanner exports and reports as confidential.
+
+Before any production use:
+
+1. Complete and independently review the tenant-isolation migration, including non-null tenant keys and database-enforced cross-tenant relation constraints.
+2. Select and configure a supported production database; use reviewed, versioned migrations rather than an unreviewed schema push.
+3. Validate backup and restore procedures in a non-production environment.
+4. Set a unique random `JWT_SECRET` (at least 32 characters), `NODE_ENV=production`, and an exact `CLIENT_ORIGIN` allowlist.
+5. Deploy behind HTTPS with least-privilege database credentials and appropriate log retention.
+6. Review all dependency alerts and require passing CI, CodeQL, integration, and browser end-to-end checks for the exact release commit.
+7. Review administrator provisioning, invitation handling, data retention, incident response, and access revocation.
+8. Treat scanner exports, vulnerability details, and generated reports as confidential.
+
+A successful CI or CodeQL run does not mean the application is vulnerability-free or production-ready.
