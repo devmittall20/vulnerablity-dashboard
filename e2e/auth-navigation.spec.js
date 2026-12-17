@@ -44,8 +44,13 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   await expect(page).toHaveURL(/\/assets$/);
   await expect(page.getByRole('heading', { name: 'Asset Inventory' })).toBeVisible();
 
+  const authHeaders = { Authorization: `Bearer ${session.token}` };
+  const historyBeforeResponse = await page.request.get(`${apiBase}/api/scans`, { headers: authHeaders });
+  expect(historyBeforeResponse.ok()).toBeTruthy();
+  const historyBefore = await historyBeforeResponse.json();
+
   const denied = await page.request.post(`${apiBase}/api/scans/import`, {
-    headers: { Authorization: `Bearer ${session.token}` },
+    headers: authHeaders,
     multipart: {
       scannerName: 'Nessus',
       fileType: 'csv',
@@ -58,11 +63,10 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   });
   expect(denied.status()).toBe(403);
 
-  const history = await page.request.get(`${apiBase}/api/scans`, {
-    headers: { Authorization: `Bearer ${session.token}` }
-  });
-  expect(history.ok()).toBeTruthy();
-  expect((await history.json()).some(scan => scan.scanner_name === 'Nessus')).toBeFalsy();
+  const historyAfterResponse = await page.request.get(`${apiBase}/api/scans`, { headers: authHeaders });
+  expect(historyAfterResponse.ok()).toBeTruthy();
+  const historyAfter = await historyAfterResponse.json();
+  expect(historyAfter.map(scan => scan.id)).toEqual(historyBefore.map(scan => scan.id));
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -74,7 +78,11 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   const hostname = `e2e-host-${suffix}`;
   const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
 
-  await registerAndLogin(page, 'Browser Analyst', email);
+  const analystSession = await registerAndLogin(page, 'Browser Analyst', email);
+  const authHeaders = { Authorization: `Bearer ${analystSession.token}` };
+  const scansBeforeResponse = await page.request.get(`${apiBase}/api/scans`, { headers: authHeaders });
+  expect(scansBeforeResponse.ok()).toBeTruthy();
+  const scansBefore = await scansBeforeResponse.json();
   await prisma.user.update({ where: { email }, data: { role: 'ANALYST' } });
 
   // Refresh the session so the newly assigned role is reflected in the signed token.
@@ -99,7 +107,10 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
 
   await page.getByRole('link', { name: 'Scan History' }).click();
   await expect(page.getByRole('heading', { name: 'Scan History' })).toBeVisible();
-  await expect(page.getByText('Nessus', { exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Nessus' }).first()).toBeVisible();
+  const scansAfterResponse = await page.request.get(`${apiBase}/api/scans`, { headers: authHeaders });
+  expect(scansAfterResponse.ok()).toBeTruthy();
+  expect((await scansAfterResponse.json()).length).toBe(scansBefore.length + 1);
 
   await page.getByRole('link', { name: 'Assets' }).click();
   await expect(page.getByText(hostname)).toBeVisible();
@@ -125,7 +136,8 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   await page.getByRole('link', { name: 'Audit Timeline' }).click();
   await expect(page.getByRole('heading', { name: 'Evidence & Audit Timeline' })).toBeVisible();
   await expect(page.getByText('Browser E2E finding')).toBeVisible();
-  await expect(page.getByText('In Progress', { exact: true })).toBeVisible();
+  const auditEvent = page.locator('article.card').filter({ hasText: 'Browser E2E finding' });
+  await expect(auditEvent.getByText('In Progress', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Reports' }).click();
   await expect(page.getByRole('heading', { name: 'Reporting & Analytics' })).toBeVisible();
