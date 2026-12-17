@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+require('dotenv').config();
 const prisma = require('../db');
 
 const password = 'Browser-Test-Password-2026!';
