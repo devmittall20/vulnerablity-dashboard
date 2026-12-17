@@ -203,7 +203,7 @@ test('workspace owner can invite a teammate who accepts through the invitation p
   await inviteePage.getByPlaceholder('••••••••').fill(password);
   await inviteePage.getByRole('button', { name: 'Sign In' }).click();
   expect((await loginResponse).status()).toBe(200);
-  await expect(inviteePage).toHaveURL(/\/accept-invitation\\?token=/, { timeout: 10_000 });
+  await expect(inviteePage).toHaveURL(/\/accept-invitation\?token=/, { timeout: 10_000 });
   await expect(inviteePage.getByRole('heading', { name: 'Join a workspace' })).toBeVisible();
   await inviteePage.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(inviteePage).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
