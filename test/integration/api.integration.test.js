@@ -201,6 +201,12 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.ok(secondCsv.includes('Second tenant private finding'));
     assert.ok(!secondCsv.includes('=SUM(1,1)'));
 
+    // Only workspace owners and administrators may create invitations.
+    const analystInviteDenied = await request('/api/workspaces/invitations', {
+      ...json('POST', { email: 'unauthorized-invite@example.test', role: 'MEMBER' }, analystToken)
+    });
+    assert.equal(analystInviteDenied.status, 403);
+
     // Invite an existing account, accept once, then switch only through a verified membership.
     await prisma.organizationMembership.update({
       where: { organization_id_user_id: { organization_id: organizationId, user_id: user.id } },
