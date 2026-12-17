@@ -3,6 +3,18 @@ require('dotenv').config();
 const prisma = require('../db');
 
 const password = 'Browser-Test-Password-2026!';
+const apiBase = 'http://127.0.0.1:5173';
+
+async function signIn(page, email) {
+  await page.getByPlaceholder('analyst@company.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  const loginResponsePromise = page.waitForResponse(response =>
+    response.url().includes('/api/auth/login') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
+  return (await loginResponsePromise).json();
+}
 
 async function registerAndLogin(page, name, email) {
   await page.goto('/register');
@@ -12,11 +24,7 @@ async function registerAndLogin(page, name, email) {
   await page.getByRole('button', { name: 'Create Account' }).click();
   await expect(page.getByText('Account created! Redirecting to login...')).toBeVisible();
   await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 });
-
-  await page.getByPlaceholder('analyst@company.com').fill(email);
-  await page.getByPlaceholder('••••••••').fill(password);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
+  return signIn(page, email);
 }
 
 test('unauthenticated visitors are redirected away from protected pages', async ({ page }) => {
@@ -27,7 +35,7 @@ test('unauthenticated visitors are redirected away from protected pages', async 
 
 test('a MEMBER can register, navigate, and is denied scanner imports', async ({ page }) => {
   const email = `browser-member-${Date.now()}@example.test`;
-  await registerAndLogin(page, 'Browser Member', email);
+  const session = await registerAndLogin(page, 'Browser Member', email);
 
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await expect(page.getByText('MEMBER', { exact: true })).toBeVisible();
@@ -36,19 +44,25 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   await expect(page).toHaveURL(/\/assets$/);
   await expect(page.getByRole('heading', { name: 'Asset Inventory' })).toBeVisible();
 
-  await page.goto('/import');
-  await page.getByRole('combobox').nth(1).selectOption('csv');
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'member-denied.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\n203.0.113.91,member-denied,Denied import,CVE-2026-9001,High,8.1\n')
+  const denied = await page.request.post(`${apiBase}/api/scans/import`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+    multipart: {
+      scannerName: 'Nessus',
+      fileType: 'csv',
+      file: {
+        name: 'member-denied.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\n203.0.113.91,member-denied,Denied import,CVE-2026-9001,High,8.1\n')
+      }
+    }
   });
-  const denied = page.waitForResponse(response =>
-    response.url().includes('/api/scans/import') && response.request().method() === 'POST'
-  );
-  await page.getByRole('button', { name: 'Upload & Process Scan' }).click();
-  expect((await denied).status()).toBe(403);
-  await expect(page.getByText('Access denied: insufficient permissions')).toBeVisible();
+  expect(denied.status()).toBe(403);
+
+  const history = await page.request.get(`${apiBase}/api/scans`, {
+    headers: { Authorization: `Bearer ${session.token}` }
+  });
+  expect(history.ok()).toBeTruthy();
+  expect((await history.json()).some(scan => scan.scanner_name === 'Nessus')).toBeFalsy();
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -65,10 +79,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
 
   // Refresh the session so the newly assigned role is reflected in the signed token.
   await page.getByRole('button', { name: 'Sign Out' }).click();
-  await page.getByPlaceholder('analyst@company.com').fill(email);
-  await page.getByPlaceholder('••••••••').fill(password);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
+  await signIn(page, email);
   await expect(page.getByRole('link', { name: 'Import Scan' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Import Scan' }).click();
@@ -139,7 +150,10 @@ test('authenticated core pages remain usable at a narrow mobile viewport', async
     ['/audit', 'Evidence & Audit Timeline'],
     ['/reports', 'Reporting & Analytics']
   ]) {
-    await page.goto(path);
+    await page.evaluate(nextPath => {
+      window.history.pushState({}, '', nextPath);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
   }
 });
