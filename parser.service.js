@@ -1,7 +1,7 @@
-const fs = require('node:fs/promises');
-const { createReadStream } = require('node:fs');
+const { Readable } = require('node:stream');
 const { XMLParser, XMLValidator } = require('fast-xml-parser');
 const csv = require('csv-parser');
+
 const normalizeSeverity = severity => {
   const s=String(severity ?? '').trim().toLowerCase();
   if (s.includes('critical') || s==='4' || s==='5') return 'Critical';
@@ -18,8 +18,8 @@ const normalize=(asset,vuln)=>{
  const score=raw===''||raw==null?null:Number(raw);
  return {asset:{ip_address:String(asset.ip_address||asset.ip||asset.hostname||'Unknown').slice(0,255),hostname:String(asset.hostname||'Unknown Host').slice(0,255),os:String(asset.os||'').slice(0,255)},vulnerability:{title:title.slice(0,500),cve_id:vuln.cve_id?String(vuln.cve_id).slice(0,32):null,severity:vuln.severity?normalizeSeverity(vuln.severity):(score!==null&&score>=9?'Critical':score!==null&&score>=7?'High':score!==null&&score>=4?'Medium':'Low'),cvss_score:Number.isFinite(score)&&score>=0&&score<=10?score:null,description:String(vuln.description||'No description provided.').slice(0,20000),remediation_steps:String(vuln.remediation_steps||'').slice(0,20000)}};
 };
-const parseXML=async filePath=>{
- const xml=await fs.readFile(filePath,'utf8'); if(XMLValidator.validate(xml)!==true)throw new Error('The uploaded XML file is malformed.');
+const parseXML=buffer=>{
+ const xml=buffer.toString('utf8'); if(XMLValidator.validate(xml)!==true)throw new Error('The uploaded XML file is malformed.');
  const data=new XMLParser({ignoreAttributes:false,attributeNamePrefix:'@_',processEntities:false}).parse(xml);
  const hosts=data?.NessusClientData_v2?.Report?.ReportHost||data?.report?.host||data?.NmapRun?.host||[],output=[];
  for(const host of asArray(hosts)){
@@ -35,13 +35,18 @@ const parseXML=async filePath=>{
  if(!output.length)throw new Error('No supported vulnerability records were found in this XML file. No sample findings were added.');
  return output;
 };
-const parseCSV=filePath=>new Promise((resolve,reject)=>{
+const parseCSV=buffer=>new Promise((resolve,reject)=>{
  const results=[];
- createReadStream(filePath).pipe(csv()).on('data',row=>{
+ Readable.from([buffer]).pipe(csv()).on('data',row=>{
   const v=Object.fromEntries(Object.entries(row).map(([k,value])=>[k.trim().toLowerCase(),value]));
   const item=normalize({ip_address:v.ip||v.ip_address||v.host||v.hostname,hostname:v.hostname||v.host,os:v.os},{title:v.title||v.vulnerability||v.name,cve_id:v.cve||v.cve_id,severity:v.severity||v.risk,cvss_score:v.cvss||v.cvss_score,description:v.description,remediation_steps:v.remediation||v.solution});
   if(item)results.push(item);
  }).on('end',()=>results.length?resolve(results):reject(new Error('No supported vulnerability records were found in this CSV file. No sample findings were added.'))).on('error',reject);
 });
-const parseFile=async(filePath,type)=>{if(type==='xml')return parseXML(filePath);if(type==='csv')return parseCSV(filePath);throw new Error('Unsupported file format. Use XML or CSV.');};
-module.exports={parseFile,normalizeSeverity};
+const parseBuffer=async(buffer,type)=>{
+ if(!Buffer.isBuffer(buffer))throw new TypeError('A file buffer is required.');
+ if(type==='xml')return parseXML(buffer);
+ if(type==='csv')return parseCSV(buffer);
+ throw new Error('Unsupported file format. Use XML or CSV.');
+};
+module.exports={parseBuffer,normalizeSeverity};
