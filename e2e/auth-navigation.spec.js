@@ -57,7 +57,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const email = `browser-analyst-${suffix}@example.test`;
   const hostname = `e2e-host-${suffix}`;
-  const ip = '203.0.113.92';
+  const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
 
   await registerAndLogin(page, 'Browser Analyst', email);
   await prisma.user.update({ where: { email }, data: { role: 'ANALYST' } });
