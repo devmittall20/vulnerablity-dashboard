@@ -301,3 +301,41 @@ tbody tr:hover {
   70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
   100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
 }
+
+
+/* Responsive layout and keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+button:disabled, input:disabled, select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+@media (max-width: 900px) {
+  .sidebar { width: 220px; }
+  .main-content { padding: 1.5rem; }
+}
+@media (max-width: 700px) {
+  .app-container { display: block; }
+  .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .sidebar nav { max-height: 220px; overflow-y: auto; }
+  .main-content { padding: 1.1rem; }
+  .card { padding: 1rem; }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
