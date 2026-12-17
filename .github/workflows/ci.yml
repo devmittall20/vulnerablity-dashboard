@@ -17,7 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
+      - name: Install dependencies
+        run: npm install
+        env:
+          DATABASE_URL: "file:./ci.db"
+          JWT_SECRET: "ci-only-secret-value-at-least-32-characters"
       - name: Validate Prisma schema
         run: npm run db:validate
         env:
