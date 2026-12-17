@@ -105,7 +105,7 @@ const WorkspaceSettings = () => {
               </p>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <input aria-label="Invitation link" className="input-field" value={inviteUrl} readOnly style={{ marginBottom: 0 }} />
-                <button type="button" className="btn-secondary" onClick={copyInvite}><Copy size={16} /> Copy</button>
+                <button type="button" className="btn-primary" onClick={copyInvite}><Copy size={16} /> Copy</button>
               </div>
             </div>
           )}
