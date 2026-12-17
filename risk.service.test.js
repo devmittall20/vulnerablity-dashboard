@@ -38,6 +38,18 @@ test('CSV parsing accepts an in-memory report buffer',async()=>{
  assert.equal(rows[0].vulnerability.severity,'High');
  assert.equal(rows[0].vulnerability.cvss_score,8.1);
 });
+test('CSV parser normalizes common human-readable scanner headers',async()=>{
+ const csv=['IP Address,Host Name,Vulnerability Title,CVE ID,Severity,CVSS Score,Operating System,Remediation Steps','192.0.2.12,edge-demo,Example issue,CVE-2025-5678,High,8.4,Linux,Apply vendor patch'].join(String.fromCharCode(10));
+ const rows=await parseBuffer(Buffer.from(csv),'csv');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].asset.ip_address,'192.0.2.12');
+ assert.equal(rows[0].asset.hostname,'edge-demo');
+ assert.equal(rows[0].asset.os,'Linux');
+ assert.equal(rows[0].vulnerability.title,'Example issue');
+ assert.equal(rows[0].vulnerability.cve_id,'CVE-2025-5678');
+ assert.equal(rows[0].vulnerability.cvss_score,8.4);
+ assert.equal(rows[0].vulnerability.remediation_steps,'Apply vendor patch');
+});
 test('empty CSV report is rejected without fabricating findings',async()=>{
  const csv=['IP,Hostname,Title'].join(String.fromCharCode(10));
  await assert.rejects(()=>parseBuffer(Buffer.from(csv),'csv'),/No supported vulnerability records/);
