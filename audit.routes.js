@@ -4,5 +4,5 @@ const authMiddleware=require('./auth.middleware');
 const {getAuditTrail}=require('./audit.controller');
 const readLimiter=rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:'draft-8',legacyHeaders:false});
 const router=express.Router();
-router.get('/',authMiddleware,readLimiter,getAuditTrail);
+router.get('/',readLimiter,authMiddleware,getAuditTrail);
 module.exports=router;

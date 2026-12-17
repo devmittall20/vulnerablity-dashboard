@@ -17,7 +17,7 @@ const updateLimiter = rateLimit({
   legacyHeaders: false
 });
 
-router.get('/', authMiddleware, readLimiter, getVulnerabilities);
-router.put('/:id', authMiddleware, updateLimiter, updateVulnerability);
+router.get('/', readLimiter, authMiddleware, getVulnerabilities);
+router.put('/:id', updateLimiter, authMiddleware, updateVulnerability);
 
 module.exports = router;
