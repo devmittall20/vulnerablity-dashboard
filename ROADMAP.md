@@ -19,7 +19,7 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 - [x] CI validates the Prisma schema, generates the client, runs the current automated test suite, and builds the frontend.
 - [x] CodeQL static analysis runs on the pull-request branch.
 - [x] Document architecture, threat model, security policy, and local setup.
-- [ ] Add database-backed API integration tests for registration, authorization, imports, remediation updates, and report exports.
+- [ ] Add database-backed API integration tests for registration, authorization, imports, remediation updates, and report exports. (Pure remediation payload validation now has unit coverage.)
 - [ ] Add coverage reporting and publish a measured baseline; do not advertise an arbitrary coverage percentage.
 - [ ] Replace CI dependency installation with a reproducible lockfile-based install and verify clean-install behavior.
 
