@@ -17,7 +17,7 @@ VulnTrack uses organization-based workspaces. A user may belong to multiple orga
 - Application queries scope assets, scans, findings, vulnerability metadata, audit events, dashboard aggregates, assignee lookup, member directory, and PDF/CSV exports to the active organization.
 - Cross-workspace finding updates return not-found.
 - The sidebar exposes a workspace selector when the user has multiple memberships.
-- The legacy backfill command assigns old shared records to a clearly named legacy workspace, adds memberships only for users who have none, clones imported vulnerability metadata per workspace, and verifies that customer-owned rows are assigned.
+- The legacy backfill command assigns old shared records to a clearly named legacy workspace, adds memberships only for users who have none (plus an explicitly selected legacy owner), clones imported vulnerability metadata per workspace, and verifies that customer-owned rows are assigned.
 
 ## Data model
 
