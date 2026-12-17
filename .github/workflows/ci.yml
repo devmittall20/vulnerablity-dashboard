@@ -32,6 +32,8 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Validate Prisma schema
         run: npm run db:validate
+      - name: Check migration utility syntax
+        run: node --check backfill-workspaces.js
       - name: Generate Prisma Client
         run: npm run db:generate
       - name: Run unit tests
