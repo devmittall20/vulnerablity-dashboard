@@ -47,7 +47,8 @@ The integration test uses synthetic data and clears its test database tables bef
 4. Export PDF and CSV reports.
 5. Verify browser navigation, registration, login, logout, dashboard, remediation, and report-download flows in a real browser.
 6. Verify rate-limit responses for authentication, report import, and read/update endpoints.
+7. Run `npm run test:e2e` with the API and Vite development server available; Playwright starts both services from its configuration.
 
 ## CI scope and limits
 
-CI runs Prisma validation, client generation, unit tests, database-backed API integration tests, and a Vite production build. Browser-based end-to-end tests and production deployment verification remain outstanding.
+CI runs Prisma validation, client generation, unit tests, database-backed API integration tests, and a Vite production build. Playwright browser tests cover protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out. Broader cross-browser, mobile viewport, import workflow, and production deployment verification remain outstanding.
