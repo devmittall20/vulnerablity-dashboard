@@ -76,6 +76,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const email = `browser-analyst-${suffix}@example.test`;
   const hostname = `e2e-host-${suffix}`;
+  const findingTitle = `Browser E2E finding ${suffix}`;
   const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
 
   const analystSession = await registerAndLogin(page, 'Browser Analyst', email);
@@ -96,7 +97,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   await page.locator('input[type="file"]').setInputFiles({
     name: 'analyst-import.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(`IP,Hostname,Title,CVE,Severity,CVSS\n${ip},${hostname},Browser E2E finding,CVE-2026-9002,High,8.1\n`)
+    buffer: Buffer.from(`IP,Hostname,Title,CVE,Severity,CVSS\n${ip},${hostname},${findingTitle},CVE-2026-9002,High,8.1\n`)
   });
   const imported = page.waitForResponse(response =>
     response.url().includes('/api/scans/import') && response.request().method() === 'POST'
@@ -135,8 +136,8 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
 
   await page.getByRole('link', { name: 'Audit Timeline' }).click();
   await expect(page.getByRole('heading', { name: 'Evidence & Audit Timeline' })).toBeVisible();
-  await expect(page.getByText('Browser E2E finding')).toBeVisible();
-  const auditEvent = page.locator('article.card').filter({ hasText: 'Browser E2E finding' });
+  await expect(page.getByText(findingTitle, { exact: true })).toBeVisible();
+  const auditEvent = page.locator('article.card').filter({ hasText: findingTitle });
   await expect(auditEvent.getByText('In Progress', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Reports' }).click();
