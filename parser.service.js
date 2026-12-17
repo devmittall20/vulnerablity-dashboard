@@ -37,7 +37,7 @@ const parseXML=buffer=>{
 };
 const parseCSV=buffer=>new Promise((resolve,reject)=>{
  const results=[];
- Readable.from([buffer]).pipe(csv()).on('data',row=>{
+ Readable.from([buffer], { objectMode: false }).pipe(csv()).on('data',row=>{
   const v=Object.fromEntries(Object.entries(row).map(([k,value])=>[k.trim().toLowerCase(),value]));
   const item=normalize({ip_address:v.ip||v.ip_address||v.host||v.hostname,hostname:v.hostname||v.host,os:v.os},{title:v.title||v.vulnerability||v.name,cve_id:v.cve||v.cve_id,severity:v.severity||v.risk,cvss_score:v.cvss||v.cvss_score,description:v.description,remediation_steps:v.remediation||v.solution});
   if(item)results.push(item);
