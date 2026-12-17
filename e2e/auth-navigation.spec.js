@@ -41,7 +41,7 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'member-denied.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\\n203.0.113.91,member-denied,Denied import,CVE-2026-9001,High,8.1\\n')
+    buffer: Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\n203.0.113.91,member-denied,Denied import,CVE-2026-9001,High,8.1\n')
   });
   const denied = page.waitForResponse(response =>
     response.url().includes('/api/scans/import') && response.request().method() === 'POST'
@@ -77,7 +77,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   await page.locator('input[type="file"]').setInputFiles({
     name: 'analyst-import.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(`IP,Hostname,Title,CVE,Severity,CVSS\\n${ip},${hostname},Browser E2E finding,CVE-2026-9002,High,8.1\\n`)
+    buffer: Buffer.from(`IP,Hostname,Title,CVE,Severity,CVSS\n${ip},${hostname},Browser E2E finding,CVE-2026-9002,High,8.1\n`)
   });
   const imported = page.waitForResponse(response =>
     response.url().includes('/api/scans/import') && response.request().method() === 'POST'
