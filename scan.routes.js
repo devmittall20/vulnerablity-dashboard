@@ -20,5 +20,5 @@ const upload = multer({
 });
 const router = express.Router();
 router.get('/', readLimiter, authMiddleware, getScanHistory);
-router.post('/import', uploadLimiter, authMiddleware, roleMiddleware(['ADMIN', 'ANALYST']), upload.single('file'), uploadScan);
+router.post('/import', uploadLimiter, authMiddleware, roleMiddleware(['OWNER', 'ADMIN', 'ANALYST']), upload.single('file'), uploadScan);
 module.exports = router;
