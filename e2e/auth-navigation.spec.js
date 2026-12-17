@@ -10,17 +10,17 @@ async function registerAndLogin(page, name, email) {
   await page.getByPlaceholder('Min. 10 characters').fill(password);
   await page.getByRole('button', { name: 'Create Account' }).click();
   await expect(page.getByText('Account created! Redirecting to login...')).toBeVisible();
-  await expect(page).toHaveURL(/\\/login$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 });
 
   await page.getByPlaceholder('analyst@company.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(password);
   await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
 }
 
 test('unauthenticated visitors are redirected away from protected pages', async ({ page }) => {
   await page.goto('/assets');
-  await expect(page).toHaveURL(/\\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   await expect(page.getByText('MEMBER', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Assets' }).click();
-  await expect(page).toHaveURL(/\\/assets$/);
+  await expect(page).toHaveURL(/\/assets$/);
   await expect(page.getByRole('heading', { name: 'Asset Inventory' })).toBeVisible();
 
   await page.goto('/import');
@@ -50,7 +50,7 @@ test('a MEMBER can register, navigate, and is denied scanner imports', async ({ 
   await expect(page.getByText('Access denied: insufficient permissions')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign Out' }).click();
-  await expect(page).toHaveURL(/\\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test('an ANALYST can import a CSV, manage remediation, inspect audit history, and export reports', async ({ page }) => {
@@ -67,7 +67,7 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   await page.getByPlaceholder('analyst@company.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(password);
   await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
   await expect(page.getByRole('link', { name: 'Import Scan' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Import Scan' }).click();
