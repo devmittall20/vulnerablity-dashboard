@@ -18,7 +18,8 @@
     "admin:promote": "node promote-admin.js",
     "demo:seed": "node demo-seed.js",
     "test:integration": "node --test test/integration/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:backfill-workspaces": "node backfill-workspaces.js"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
