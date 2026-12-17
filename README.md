@@ -58,7 +58,7 @@ The frontend proxies `/api` requests to the Express API on port 5000.
 - `ANALYST`: member capabilities plus scan imports.
 - `ADMIN`: administrative role; assign it only through a trusted, local administrative procedure.
 
-Public registration always creates a `MEMBER`. Never accept a role from a public request.
+Public registration always creates a `MEMBER`. Never accept a role from a public request. To promote a verified account, set `ADMIN_EMAIL` to its exact email in a trusted local environment and run `npm run admin:promote`.
 
 ## Import formats
 
