@@ -28,6 +28,8 @@ jobs:
         run: |
           npm audit --json > npm-audit.json || true
           node -e "const report = require('./npm-audit.json'); for (const [name, item] of Object.entries(report.vulnerabilities || {})) console.log(JSON.stringify({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, advisories: item.via.map(v => typeof v === 'string' ? v : v.title) }));"
+      - name: Enforce dependency audit threshold
+        run: npm audit --audit-level=moderate
       - name: Validate Prisma schema
         run: npm run db:validate
       - name: Generate Prisma Client
