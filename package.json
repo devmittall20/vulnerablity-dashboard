@@ -16,7 +16,8 @@
     "db:validate": "prisma validate",
     "db:push": "prisma db push",
     "admin:promote": "node promote-admin.js",
-    "demo:seed": "node demo-seed.js"
+    "demo:seed": "node demo-seed.js",
+    "test:integration": "node --test test/integration/*.test.js"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
