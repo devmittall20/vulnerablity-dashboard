@@ -29,15 +29,19 @@ async function backfillWorkspaces() {
     create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
   });
   const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
-  if (ownerEmail && !usersWithoutMembership.some(user => user.email === ownerEmail)) {
-    throw new Error('LEGACY_OWNER_EMAIL must identify an existing account that has no workspace membership yet.');
-  }
+  const legacyOwner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } }) : null;
+  if (ownerEmail && !legacyOwner) throw new Error('LEGACY_OWNER_EMAIL must identify an existing account.');
 
   await prisma.$transaction(async tx => {
     for (const user of usersWithoutMembership) {
       const role = user.email === ownerEmail ? 'OWNER' : roleForLegacyUser(user.role);
-      await tx.organizationMembership.create({
-        data: { organization_id: organization.id, user_id: user.id, role }
+      await tx.organizationMembership.create({ data: { organization_id: organization.id, user_id: user.id, role } });
+    }
+    if (legacyOwner) {
+      await tx.organizationMembership.upsert({
+        where: { organization_id_user_id: { organization_id: organization.id, user_id: legacyOwner.id } },
+        update: { role: 'OWNER' },
+        create: { organization_id: organization.id, user_id: legacyOwner.id, role: 'OWNER' }
       });
     }
 
