@@ -4,15 +4,6 @@ const prisma = require('./db');
 const { jwtSecret } = require('./config');
 const { isValidEmail } = require('./email.validation');
 
-const isValidEmail = value => {
-  if (typeof value !== 'string' || value.length > 254 || value.trim() !== value || /\s/.test(value)) return false;
-  const at = value.indexOf('@');
-  if (at <= 0 || at !== value.lastIndexOf('@') || at === value.length - 1) return false;
-  const domain = value.slice(at + 1);
-  const dot = domain.lastIndexOf('.');
-  return dot > 0 && dot < domain.length - 1 && !domain.includes('..') && !value.slice(0, at).includes('..');
-};
-
 const register = async (req, res) => {
   try {
     const name = String(req.body.name || '').trim();
@@ -40,4 +31,4 @@ const login = async (req, res) => {
     return res.json({ message: 'Logged in successfully', token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (error) { console.error('Login failed:', error); return res.status(500).json({ message: 'Unable to sign in.' }); }
 };
-module.exports = { register, login, isValidEmail };
+module.exports = { register, login };
