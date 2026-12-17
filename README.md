@@ -1,16 +1,85 @@
-# React + Vite
+# VulnTrack
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A defensive vulnerability-management dashboard for importing scanner exports, tracking affected assets, prioritizing remediation, and generating reports.
 
-Currently, two official plugins are available:
+> **Scope:** VulnTrack manages findings supplied by authorized scanners or uploaded reports. It is not an exploit tool and does not independently scan networks.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- User registration and sign-in with role-aware access.
+- Import XML/Nessus and CSV vulnerability reports.
+- Asset and finding deduplication during imports.
+- Severity normalization and explainable risk scoring.
+- Remediation status, assignee, and due-date tracking.
+- Dashboard summaries and PDF/CSV exports.
+- API hardening, upload limits, and automated tests.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Requirements
 
-## Expanding the Oxlint configuration
+- Node.js 20+
+- npm
+- SQLite (local development) through Prisma
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Quick start
+
+1. Install dependencies: `npm install`
+2. Copy `.env.example` to `.env` and set a unique `JWT_SECRET` (at least 32 characters).
+3. Generate Prisma Client: `npm run db:generate`
+4. Create/update the local database: `npm run db:push`
+5. Start frontend and API: `npm run dev`
+6. Open the Vite URL shown in the terminal (normally http://localhost:5173).
+
+The frontend proxies `/api` requests to the Express API on port 5000.
+
+## Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `NODE_ENV` | Runtime mode |
+| `PORT` | API port (default 5000) |
+| `JWT_SECRET` | Required signing secret; never commit it |
+| `DATABASE_URL` | Prisma SQLite URL |
+| `CLIENT_ORIGIN` | Comma-separated allowed browser origins |
+| `MAX_UPLOAD_MB` | Maximum scan upload size (default 10 MB) |
+
+## Scripts
+
+- `npm run dev` — frontend and API development servers
+- `npm run build` — production frontend build
+- `npm start` — API server
+- `npm test` — unit tests
+- `npm run db:validate` — validate Prisma schema
+- `npm run db:generate` — generate Prisma Client
+- `npm run db:push` — apply schema to a development database
+
+## Roles
+
+- `MEMBER`: view findings and reports; manage permitted remediation fields.
+- `ANALYST`: member capabilities plus scan imports.
+- `ADMIN`: administrative role; assign it only through a trusted, local administrative procedure.
+
+Public registration always creates a `MEMBER`. Never accept a role from a public request.
+
+## Import formats
+
+CSV accepts common headers such as `IP`, `IP Address`, `Hostname`, `OS`, `Title`, `Vulnerability`, `CVE`, `Severity`, `CVSS`, `Description`, and `Remediation`.
+
+Nessus XML imports use report hosts and report items. Unsupported or empty files are rejected; the importer never invents sample findings.
+
+## Security notes
+
+- Keep `.env` private and use a long, random JWT secret.
+- Run behind HTTPS in production.
+- Configure `CLIENT_ORIGIN` to exact trusted origins.
+- Use a managed database and backups before production deployment.
+- Tokens are kept in application memory; a page refresh signs the user out.
+- Uploaded reports may contain sensitive infrastructure information. Restrict access and retention.
+- Review `SECURITY.md` before deploying.
+
+## Quality checks
+
+`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI runs the same checks on pull requests.
+
+## License
+
+No license has been selected yet. Until one is added, standard copyright applies.
