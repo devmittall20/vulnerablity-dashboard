@@ -16,7 +16,7 @@ const normalize=(asset,vuln)=>{
  const title=String(vuln.title||vuln.name||'').trim(); if(!title)return null;
  const raw=vuln.cvss_score??vuln.cvss_base_score??vuln.cvss;
  const score=raw===''||raw==null?null:Number(raw);
- return {asset:{ip_address:String(asset.ip_address||asset.ip||asset.hostname||'Unknown').slice(0,255),hostname:String(asset.hostname||'Unknown Host').slice(0,255),os:String(asset.os||'').slice(0,255)},vulnerability:{title:title.slice(0,500),cve_id:vuln.cve_id?String(vuln.cve_id).slice(0,32):null,severity:normalizeSeverity(vuln.severity),cvss_score:Number.isFinite(score)&&score>=0&&score<=10?score:null,description:String(vuln.description||'No description provided.').slice(0,20000),remediation_steps:String(vuln.remediation_steps||'').slice(0,20000)}};
+ return {asset:{ip_address:String(asset.ip_address||asset.ip||asset.hostname||'Unknown').slice(0,255),hostname:String(asset.hostname||'Unknown Host').slice(0,255),os:String(asset.os||'').slice(0,255)},vulnerability:{title:title.slice(0,500),cve_id:vuln.cve_id?String(vuln.cve_id).slice(0,32):null,severity:vuln.severity?normalizeSeverity(vuln.severity):(score!==null&&score>=9?'Critical':score!==null&&score>=7?'High':score!==null&&score>=4?'Medium':'Low'),cvss_score:Number.isFinite(score)&&score>=0&&score<=10?score:null,description:String(vuln.description||'No description provided.').slice(0,20000),remediation_steps:String(vuln.remediation_steps||'').slice(0,20000)}};
 };
 const parseXML=async filePath=>{
  const xml=await fs.readFile(filePath,'utf8'); if(XMLValidator.validate(xml)!==true)throw new Error('The uploaded XML file is malformed.');
