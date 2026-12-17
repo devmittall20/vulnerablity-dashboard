@@ -18,7 +18,8 @@ async function backfillWorkspaces() {
   ]);
 
   const unassignedCount = unassignedAssets + unassignedScans + unassignedFindings + unassignedHistory + unassignedReports;
-  if (!unassignedCount && !usersWithoutMembership.length) {
+  const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
+  if (!unassignedCount && !usersWithoutMembership.length && !ownerEmail) {
     console.log('No legacy records or users require workspace backfill.');
     return;
   }
@@ -28,7 +29,6 @@ async function backfillWorkspaces() {
     update: {},
     create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
   });
-  const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
   const legacyOwner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } }) : null;
   if (ownerEmail && !legacyOwner) throw new Error('LEGACY_OWNER_EMAIL must identify an existing account.');
 
