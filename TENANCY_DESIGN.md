@@ -1,51 +1,50 @@
-# Multi-tenant workspace decision
+# Organization-based workspace architecture
 
-**Status:** Accepted design decision; implementation is not yet enabled.
+**Status:** Core application enforcement implemented on the PR branch; full production migration and independent verification remain pending.
 
 ## Decision
 
-VulnTrack will use organization-based workspaces. A user may belong to one or more organizations, and access is granted through an organization membership. Assets, scans, findings, remediation records, audit events, and generated reports belong to exactly one organization. Users from the same organization collaborate; users in different organizations are isolated.
+VulnTrack uses organization-based workspaces. A user may belong to multiple organizations. A role is granted per organization membership, not globally. Assets, scans, imported vulnerability metadata, findings, remediation records, audit events, and reports are scoped to one organization.
 
-The vulnerability definition/catalog may remain global and read-only because it describes vulnerability metadata rather than customer-owned infrastructure. No customer-specific asset, scan, finding, remediation, audit, or report data may be shared globally.
+## Implemented behavior
 
-## Authorization model
+- Public signup creates a private workspace and an OWNER membership in one database transaction. Caller-supplied role and organization fields are ignored.
+- Login selects the user's oldest membership by default, or a requested `organizationId` only when a matching membership exists.
+- Protected-request middleware verifies the JWT and reloads the membership from the database on every request. The active organization and role are derived from that record; stale JWT role claims are not trusted.
+- Users can list memberships, switch workspaces through a membership-checked endpoint, create invitations, and accept invitations.
+- Invitation tokens are random, stored only as SHA-256 hashes, expire after seven days, require an exact account-email match, and are claimed atomically. The raw token is returned once because no email delivery provider is configured.
+- OWNER can invite ADMIN / ANALYST / MEMBER. ADMIN can invite ANALYST / MEMBER. OWNER, ADMIN, and ANALYST can import scanner reports. MEMBER cannot import.
+- Application queries scope assets, scans, findings, vulnerability metadata, audit events, dashboard aggregates, assignee lookup, member directory, and PDF/CSV exports to the active organization.
+- Cross-workspace finding updates return not-found.
+- The sidebar exposes a workspace selector when the user has multiple memberships.
+- The legacy backfill command assigns old shared records to a clearly named legacy workspace, adds memberships only for users who have none, clones imported vulnerability metadata per workspace, and verifies that customer-owned rows are assigned.
 
-- A user's identity is global; their role is scoped to an organization membership.
-- Membership roles: OWNER, ADMIN, ANALYST, MEMBER. OWNER controls organization lifecycle and membership administration; ADMIN manages members and workspace settings; ANALYST imports scanner reports and manages findings; MEMBER reads workspace data and performs permitted remediation work.
-- Public signup must never accept a requested role or organization ID.
-- A new signup creates a private organization owned by the registering user, unless the user accepts a valid, single-use, expiring invitation.
-- Invitations are created only by an authorized organization member, store a hash rather than a raw token, expire, and are consumed atomically.
-- Every tenant-scoped request derives organization context from a verified membership. A client-supplied organization ID is never sufficient authorization.
-- All reads, writes, exports, aggregates, assignee lookups, and nested relations must be scoped to the active organization. Cross-organization IDs must return a non-disclosing not-found response.
-- Roles must be checked from the active membership, not from a global user role or untrusted client state.
+## Data model
 
-## Data model direction
+- `Organization` and `OrganizationMembership` hold tenant identity and per-workspace roles.
+- `OrganizationInvitation` stores invitation metadata and a hashed token.
+- `Asset`, `Scan`, `Vulnerability`, `AssetVulnerability`, `RemediationHistory`, and `Report` have organization references.
+- Vulnerability metadata is tenant-owned because scanner-provided titles and descriptions may include customer-specific information.
+- Tenant indexes support organization-scoped queries.
 
-Add Organization and OrganizationMembership. Add a required organization foreign key to Asset, Scan, AssetVulnerability, RemediationHistory, and Report. Keep Vulnerability as a shared catalog only if it contains no tenant-specific notes or metadata; otherwise split global definitions from organization-owned observations.
+## Remaining production-hardening work
 
-Enforce tenant-aware uniqueness (for example, asset IP uniqueness within an organization, and one asset-vulnerability pair within an organization). Add indexes beginning with organization_id for common list and aggregate queries. Ensure relation constraints prevent connecting records from different organizations.
+The organization foreign keys are nullable temporarily so existing SQLite databases can be upgraded and backfilled in stages. New application writes set organization IDs; protected queries filter by the active organization and therefore ignore unassigned records.
 
-## Safe migration plan
+Before production:
+1. Back up the database and verify restore.
+2. Apply a reviewed, versioned migration that backfills all customer records and makes organization references non-null.
+3. Add database-enforced composite uniqueness for asset IP and asset/finding identity within each organization.
+4. Add composite relation constraints or equivalent transactional validation to ensure a finding's asset, scan, and assignee all belong to the same organization.
+5. Add invitation expiry, replay, cross-tenant read/write/export, role-escalation, and concurrency tests; run the full CI matrix.
+6. Select a supported production database, versioned migration path, backup/restore policy, and deployment runbook. Do not use `prisma db push` in production.
 
-1. Back up the existing database and verify a restore before any schema migration.
-2. Create a clearly named legacy workspace and attach all existing shared records to it. Preserve existing user roles as membership roles; do not guess which historical records belong to which customer.
-3. Require an explicit owner bootstrap for that legacy workspace. Do not grant ownership based on public registration.
-4. New signups create isolated organizations; existing users remain in the legacy workspace until an authorized owner invites them elsewhere or a reviewed data-migration process assigns records.
-5. Backfill and validate every organization foreign key before making it non-null.
-6. Add cross-tenant API tests for every resource and export, plus invitation expiry, replay, and role-escalation tests.
-7. Only after tests pass, enable tenant-aware UI navigation and remove the old global role behavior.
+The backfill script is explicit and does not run at application startup. For a legacy shared database, select `LEGACY_OWNER_EMAIL` deliberately. In production, the script also requires `CONFIRM_LEGACY_WORKSPACE_BACKFILL=true`; that flag does not replace a tested backup or maintenance approval.
 
-## Deployment and compatibility safeguards
+## Security acceptance tests
 
-- Do not run an automatic production data migration from application startup.
-- Do not use Prisma db push against production. Use reviewed, versioned migrations and a tested rollback/restore plan.
-- Keep the current single-workspace behavior explicitly documented until tenant enforcement is implemented and tested.
-- Treat this design document as a target architecture, not a claim that tenant isolation already exists.
+The database-backed API suite exercises two organizations using the same asset IP, tenant-specific vulnerability records, scoped listings and exports, cross-tenant update rejection, invitation acceptance, and workspace switching. CI results must be checked for the current commit before calling these tests passed.
 
-## Acceptance criteria
+## Non-goals and limitations
 
-- Two organizations can contain identical private asset identifiers without collisions.
-- A user in organization A cannot list, read, mutate, assign, export, or infer records belonging to organization B.
-- An organization member cannot elevate their membership role through signup, request payloads, JWT claims, or invitation replay.
-- All dashboard totals, scan history, audit events, remediation queues, and reports are tenant-scoped.
-- Automated integration tests prove isolation at the API/database boundary, not only in the frontend.
+VulnTrack does not perform active network scanning. The risk score remains a project heuristic, audit history is application-level and not tamper-proof, and SQLite remains local-development/CI only. Implementing organization IDs in the schema is not by itself proof of production-grade isolation; the remaining database constraints and operational controls above are required.
