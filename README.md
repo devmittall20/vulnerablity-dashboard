@@ -12,7 +12,7 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 - Explainable risk-priority view using CVSS, asset criticality, and exposure.
 - Asset and finding deduplication during imports.
 - Severity normalization and explainable risk scoring.
-- Remediation command center with severity-based SLA targets, overdue tracking, and deadline management.
+- Remediation command center with configurable project target windows, overdue tracking, and deadline management.
 - Evidence timeline showing the actor, timestamp, asset, and status transition for remediation changes.
 - Remediation status, assignee, and due-date tracking.
 - Dashboard summaries and PDF/CSV exports.
@@ -28,7 +28,11 @@ VulnTrack is being developed as a serious open-source engineering project. The p
 
 ## Verified checks and known limitations
 
-The current engineering pull-request branch has passing GitHub Actions CI and CodeQL checks at its latest recorded head. CI validates the Prisma schema, generates Prisma Client, runs the existing Node test suite, and builds the frontend. These checks do not replace browser-based end-to-end testing or database-backed API integration tests; both remain roadmap work. SQLite is currently the local-development database, and the application imports authorized scanner reports rather than actively scanning networks.
+The engineering pull-request branch now includes database-backed API integration tests. CI validates the Prisma schema, generates Prisma Client, runs unit tests, prepares a disposable SQLite database, runs the API integration suite, and builds the frontend. CodeQL runs separately. Always check the latest commit's workflow results before treating checks as passed. Browser-based end-to-end testing and production database validation remain outstanding. SQLite is currently the local-development / CI database, and the application imports authorized scanner reports rather than actively scanning networks.
+
+## Workspace boundary
+
+The current app is a **single shared workspace**. Authenticated accounts share asset, finding, dashboard, audit, user-directory, and report data. ADMIN / ANALYST roles are required for scanner imports, while MEMBER accounts can update remediation fields. This is not multi-tenant isolation and must not be used to separate organizations or customers.
 
 ## Requirements
 
@@ -64,6 +68,7 @@ The frontend proxies `/api` requests to the Express API on port 5000.
 - `npm run build` — production frontend build
 - `npm start` — API server
 - `npm test` — unit tests
+- `RUN_DB_INTEGRATION=true npm run test:integration` — database-backed API integration tests (use a disposable test database only)
 - `npm run db:validate` — validate Prisma schema
 - `npm run db:generate` — generate Prisma Client
 - `npm run db:push` — apply schema to a development database
@@ -90,13 +95,13 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 - The checked-in Prisma schema currently targets SQLite for local development. Before a concurrent production deployment, migrate and test the Prisma provider against a managed database, then configure backups and least-privilege credentials.
 - Tokens are kept in application memory; a page refresh signs the user out.
 - Uploaded reports may contain sensitive infrastructure information. Restrict access and retention. Imports are parsed from bounded in-memory buffers; file uploads are size-limited and scan imports are rate-limited.
-- Read-heavy asset, scan-history, and audit endpoints have per-client request limits. These in-process limits are a baseline; use a shared rate-limit store when deploying multiple API instances.
+- Asset, scan-history, audit, vulnerability, user-directory, dashboard, remediation-update, and report-export endpoints have per-client request limits. These in-process limits are a baseline; use a shared rate-limit store when deploying multiple API instances.
 - Email input validation avoids complex backtracking expressions. Remediation status and its history entry are written in the same database transaction, with the current status read inside that transaction.
 - Review `SECURITY.md` before deploying.
 
 ## Quality checks
 
-`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI runs the same checks on pull requests.
+`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI additionally pushes the Prisma schema to a disposable SQLite database and runs the API integration suite.
 
 ## License
 
