@@ -18,6 +18,18 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 - Dashboard summaries and PDF/CSV exports.
 - API hardening, upload limits, and automated tests.
 
+## Project direction and contribution
+
+VulnTrack is being developed as a serious open-source engineering project. The priority is correctness, secure data handling, explainable risk decisions, reproducible development, and useful integrations—not feature count or unsupported production-readiness claims.
+
+- [Engineering roadmap](ROADMAP.md) — milestones, acceptance priorities, and open-source collaboration path.
+- [Contributing guide](CONTRIBUTING.md) — focused changes, tests, and pull-request expectations.
+- [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Testing](TESTING.md) · [Security policy](SECURITY.md)
+
+## Verified checks and known limitations
+
+The current engineering pull-request branch has passing GitHub Actions CI and CodeQL checks at its latest recorded head. CI validates the Prisma schema, generates Prisma Client, runs the existing Node test suite, and builds the frontend. These checks do not replace browser-based end-to-end testing or database-backed API integration tests; both remain roadmap work. SQLite is currently the local-development database, and the application imports authorized scanner reports rather than actively scanning networks.
+
 ## Requirements
 
 - Node.js 20+
