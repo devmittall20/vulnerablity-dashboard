@@ -1,34 +1,144 @@
 const { test, expect } = require('@playwright/test');
+const prisma = require('../db');
+
+const password = 'Browser-Test-Password-2026!';
+
+async function registerAndLogin(page, name, email) {
+  await page.goto('/register');
+  await page.getByPlaceholder('John Doe').fill(name);
+  await page.getByPlaceholder('analyst@company.com').fill(email);
+  await page.getByPlaceholder('Min. 10 characters').fill(password);
+  await page.getByRole('button', { name: 'Create Account' }).click();
+  await expect(page.getByText('Account created! Redirecting to login...')).toBeVisible();
+  await expect(page).toHaveURL(/\\/login$/, { timeout: 10_000 });
+
+  await page.getByPlaceholder('analyst@company.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+}
 
 test('unauthenticated visitors are redirected away from protected pages', async ({ page }) => {
   await page.goto('/assets');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\\/login$/);
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
-test('a new MEMBER can register, sign in, navigate, and sign out', async ({ page }) => {
-  const email = `browser-${Date.now()}@example.test`;
+test('a MEMBER can register, navigate, and is denied scanner imports', async ({ page }) => {
+  const email = `browser-member-${Date.now()}@example.test`;
+  await registerAndLogin(page, 'Browser Member', email);
 
-  await page.goto('/register');
-  await page.getByPlaceholder('John Doe').fill('Browser Test User');
-  await page.getByPlaceholder('analyst@company.com').fill(email);
-  await page.getByPlaceholder('Min. 10 characters').fill('Browser-Test-Password-2026!');
-  await page.getByRole('button', { name: 'Create Account' }).click();
-  await expect(page.getByText('Account created! Redirecting to login...')).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 });
-
-  await page.getByPlaceholder('analyst@company.com').fill(email);
-  await page.getByPlaceholder('••••••••').fill('Browser-Test-Password-2026!');
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await expect(page.getByText('MEMBER', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Assets' }).click();
-  await expect(page).toHaveURL(/\/assets$/);
+  await expect(page).toHaveURL(/\\/assets$/);
   await expect(page.getByRole('heading', { name: 'Asset Inventory' })).toBeVisible();
 
+  await page.goto('/import');
+  await page.getByRole('combobox').nth(1).selectOption('csv');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'member-denied.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\\n203.0.113.91,member-denied,Denied import,CVE-2026-9001,High,8.1\\n')
+  });
+  const denied = page.waitForResponse(response =>
+    response.url().includes('/api/scans/import') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Upload & Process Scan' }).click();
+  expect((await denied).status()).toBe(403);
+  await expect(page.getByText('Access denied: insufficient permissions')).toBeVisible();
+
   await page.getByRole('button', { name: 'Sign Out' }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(page).toHaveURL(/\\/login$/);
+});
+
+test('an ANALYST can import a CSV, manage remediation, inspect audit history, and export reports', async ({ page }) => {
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const email = `browser-analyst-${suffix}@example.test`;
+  const hostname = `e2e-host-${suffix}`;
+  const ip = '203.0.113.92';
+
+  await registerAndLogin(page, 'Browser Analyst', email);
+  await prisma.user.update({ where: { email }, data: { role: 'ANALYST' } });
+
+  // Refresh the session so the newly assigned role is reflected in the signed token.
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  await page.getByPlaceholder('analyst@company.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+  await expect(page.getByRole('link', { name: 'Import Scan' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Import Scan' }).click();
+  await expect(page.getByRole('heading', { name: 'Import Scan' })).toBeVisible();
+  await page.getByRole('combobox').nth(1).selectOption('csv');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'analyst-import.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`IP,Hostname,Title,CVE,Severity,CVSS\\n${ip},${hostname},Browser E2E finding,CVE-2026-9002,High,8.1\\n`)
+  });
+  const imported = page.waitForResponse(response =>
+    response.url().includes('/api/scans/import') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Upload & Process Scan' }).click();
+  expect((await imported).status()).toBe(201);
+  await expect(page.getByText('Scan imported successfully.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Scan History' }).click();
+  await expect(page.getByRole('heading', { name: 'Scan History' })).toBeVisible();
+  await expect(page.getByText('Nessus', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Assets' }).click();
+  await expect(page.getByText(hostname)).toBeVisible();
+  await expect(page.getByText(ip)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Remediation Center' }).click();
+  await expect(page.getByRole('heading', { name: 'Remediation Command Center' })).toBeVisible();
+  const finding = page.locator('article.card').filter({ hasText: hostname });
+  await expect(finding).toBeVisible();
+  const statusUpdate = page.waitForResponse(response =>
+    response.url().includes('/api/vulnerabilities/') && response.request().method() === 'PUT'
+  );
+  await finding.getByRole('combobox').selectOption('In Progress');
+  expect((await statusUpdate).status()).toBe(200);
+
+  const deadline = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const dueDateUpdate = page.waitForResponse(response =>
+    response.url().includes('/api/vulnerabilities/') && response.request().method() === 'PUT'
+  );
+  await finding.locator('input[type="date"]').fill(deadline);
+  expect((await dueDateUpdate).status()).toBe(200);
+
+  await page.getByRole('link', { name: 'Audit Timeline' }).click();
+  await expect(page.getByRole('heading', { name: 'Evidence & Audit Timeline' })).toBeVisible();
+  await expect(page.getByText('Browser E2E finding')).toBeVisible();
+  await expect(page.getByText('In Progress', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Reports' }).click();
+  await expect(page.getByRole('heading', { name: 'Reporting & Analytics' })).toBeVisible();
+  const pdfDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF Report' }).click();
+  expect((await pdfDownload).suggestedFilename()).toMatch(/\\.pdf$/i);
+
+  const csvDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV Report' }).click();
+  expect((await csvDownload).suggestedFilename()).toMatch(/\\.csv$/i);
+});
+
+test('authenticated core pages remain usable at a narrow mobile viewport', async ({ page }) => {
+  const email = `browser-mobile-${Date.now()}@example.test`;
+  await registerAndLogin(page, 'Mobile Browser User', email);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  for (const [path, heading] of [
+    ['/dashboard', 'Dashboard'],
+    ['/assets', 'Asset Inventory'],
+    ['/remediation', 'Remediation Command Center'],
+    ['/audit', 'Evidence & Audit Timeline'],
+    ['/reports', 'Reporting & Analytics']
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  }
 });
