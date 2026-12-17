@@ -20,6 +20,7 @@ model User {
   assignments   AssetVulnerability[]
   history       RemediationHistory[]
   reports       Report[]
+  createdInvitations OrganizationInvitation[] @relation("InvitationCreator")
 }
 
 model Organization {
