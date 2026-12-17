@@ -72,6 +72,34 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(importDenied.status, 403, 'MEMBER users cannot import scanner reports');
 
     const user = await prisma.user.findUnique({ where: { email: 'integration@example.test' } });
+    await prisma.user.update({ where: { id: user.id }, data: { role: 'ANALYST' } });
+    const analystLogin = await request('/api/auth/login', json('POST', {
+      email: 'integration@example.test',
+      password: 'Integration-Password-2026!'
+    }));
+    assert.equal(analystLogin.status, 200);
+    const analystToken = (await analystLogin.json()).token;
+    const form = new FormData();
+    form.append('scannerName', 'integration-csv');
+    form.append('fileType', 'csv');
+    form.append('file', new Blob([
+      'IP,Hostname,Title,CVE,Severity,CVSS\\n192.0.2.45,imported-demo,Imported demo finding,CVE-2026-1234,High,8.1'
+    ], { type: 'text/csv' }), 'integration.csv');
+    const importResponse = await request('/api/scans/import', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${analystToken}` },
+      body: form
+    });
+    assert.equal(importResponse.status, 201);
+    const importStats = (await importResponse.json()).stats;
+    assert.equal(importStats.totalFound, 1);
+    assert.equal(importStats.new, 1);
+    assert.ok(await prisma.asset.findUnique({ where: { ip_address: '192.0.2.45' } }));
+
+    const scanHistory = await request('/api/scans', { headers: authHeaders });
+    assert.equal(scanHistory.status, 200);
+    assert.equal((await scanHistory.json()).length, 1);
+
     const asset = await prisma.asset.create({ data: { hostname: 'integration-host', ip_address: '192.0.2.44' } });
     const scan = await prisma.scan.create({ data: { scanner_name: 'integration-test', imported_by: user.id } });
     const vulnerability = await prisma.vulnerability.create({
