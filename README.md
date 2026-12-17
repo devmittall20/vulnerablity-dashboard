@@ -77,7 +77,9 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 - Configure `CLIENT_ORIGIN` to exact trusted origins.
 - The checked-in Prisma schema currently targets SQLite for local development. Before a concurrent production deployment, migrate and test the Prisma provider against a managed database, then configure backups and least-privilege credentials.
 - Tokens are kept in application memory; a page refresh signs the user out.
-- Uploaded reports may contain sensitive infrastructure information. Restrict access and retention.
+- Uploaded reports may contain sensitive infrastructure information. Restrict access and retention. Imports are parsed from bounded in-memory buffers; file uploads are size-limited and scan imports are rate-limited.
+- Read-heavy asset, scan-history, and audit endpoints have per-client request limits. These in-process limits are a baseline; use a shared rate-limit store when deploying multiple API instances.
+- Email input validation avoids complex backtracking expressions. Remediation status and its history entry are written in the same database transaction, with the current status read inside that transaction.
 - Review `SECURITY.md` before deploying.
 
 ## Quality checks
