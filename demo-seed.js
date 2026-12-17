@@ -30,8 +30,8 @@ async function main(){
  for(const item of demoAssets)assets[item.ip_address]=await prisma.asset.upsert({where:{organization_id_ip_address:{organization_id:organizationId,ip_address:item.ip_address}},update:item,create:{...item,organization_id:organizationId}});
  await prisma.$transaction(async tx=>{
   for(const item of demoFindings){
-   let vuln=await tx.vulnerability.findFirst({where:{title:item.title}});
-   const data={cve_id:null,title:item.title,description:'SYNTHETIC DEMO RECORD — not a real vulnerability report or a claim about a real system.',severity:item.severity,cvss_score:item.cvss,remediation_steps:item.steps,tags:'DEMO, SYNTHETIC'};
+   let vuln=await tx.vulnerability.findFirst({where:{organization_id:organizationId,title:item.title}});
+   const data={organization_id:organizationId,cve_id:null,title:item.title,description:'SYNTHETIC DEMO RECORD — not a real vulnerability report or a claim about a real system.',severity:item.severity,cvss_score:item.cvss,remediation_steps:item.steps,tags:'DEMO, SYNTHETIC'};
    vuln=vuln?await tx.vulnerability.update({where:{id:vuln.id},data}):await tx.vulnerability.create({data});
    const asset=assets[item.asset];
    const due=new Date();due.setDate(due.getDate()+item.days);
