@@ -1,20 +1,9 @@
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecretkey123';
-
+const { jwtSecret } = require('./config');
 const authMiddleware = (req, res, next) => {
-  const token = req.header('Authorization')?.split(' ')[1]; // Bearer <token>
-
-  if (!token) {
-    return res.status(401).json({ message: 'No token, authorization denied' });
-  }
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded; // { id, role }
-    next();
-  } catch (error) {
-    res.status(401).json({ message: 'Token is not valid' });
-  }
+  const [scheme, token] = String(req.get('authorization') || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return res.status(401).json({ message: 'Authentication required.' });
+  try { req.user = jwt.verify(token, jwtSecret, { issuer: 'vulntrack', audience: 'vulntrack-web' }); return next(); }
+  catch { return res.status(401).json({ message: 'Session is invalid or expired. Please sign in again.' }); }
 };
-
 module.exports = authMiddleware;
