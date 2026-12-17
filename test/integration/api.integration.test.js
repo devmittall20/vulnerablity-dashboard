@@ -73,6 +73,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(importDenied.status, 403, 'MEMBER users cannot import scanner reports');
 
     const user = await prisma.user.findUnique({ where: { email: 'integration@example.test' } });
+    assert.equal(user.role, 'MEMBER', 'global user record does not grant workspace privileges');
     await prisma.organizationMembership.update({ where: { organization_id_user_id: { organization_id: registrationBody.user.organization.id, user_id: user.id } }, data: { role: 'ANALYST' } });
     await prisma.user.update({ where: { id: user.id }, data: { role: 'ANALYST' } });
     const analystLogin = await request('/api/auth/login', json('POST', {
@@ -186,6 +187,12 @@ test('API integration: authentication, authorization boundary, and remediation a
 
     const crossTenantUpdate = await request(`/api/vulnerabilities/${secondFinding.id}`, json('PUT', { status: 'Resolved' }, analystToken));
     assert.equal(crossTenantUpdate.status, 404, 'a tenant cannot mutate another tenant\'s finding');
+    const secondMembers = await (await request('/api/users', { headers: secondHeaders })).json();
+    assert.deepEqual(secondMembers.map(item => item.id), [secondLogin.user.id]);
+    const secondScans = await (await request('/api/scans', { headers: secondHeaders })).json();
+    assert.equal(secondScans.length, 1);
+    const crossTenantAssignment = await request(`/api/vulnerabilities/${finding.id}`, json('PUT', { assigned_to: secondLogin.user.id }, analystToken));
+    assert.equal(crossTenantAssignment.status, 400, 'assignees must be members of the finding workspace');
     const secondAudit = await (await request('/api/audit', { headers: secondHeaders })).json();
     assert.deepEqual(secondAudit, []);
     const secondDashboard = await (await request('/api/dashboard/stats', { headers: secondHeaders })).json();
@@ -207,6 +214,17 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.ok(invitation.token);
     const accepted = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
     assert.equal(accepted.status, 201);
+    const replayedInvitation = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
+    assert.equal(replayedInvitation.status, 400, 'an invitation cannot be accepted twice');
+
+    const expiredInvitationResponse = await request('/api/workspaces/invitations', {
+      ...json('POST', { email: secondEmail, role: 'MEMBER' }, analystToken)
+    });
+    assert.equal(expiredInvitationResponse.status, 201);
+    const expiredInvitation = await expiredInvitationResponse.json();
+    await prisma.organizationInvitation.update({ where: { token_hash: require('node:crypto').createHash('sha256').update(expiredInvitation.token).digest('hex') }, data: { expires_at: new Date(Date.now() - 1000) } });
+    const expiredAcceptance = await request('/api/workspaces/invitations/accept', json('POST', { token: expiredInvitation.token }, secondLogin.token));
+    assert.equal(expiredAcceptance.status, 400, 'expired invitations are rejected');
 
     const joinedLoginResponse = await request('/api/auth/login', json('POST', {
       email: secondEmail,
