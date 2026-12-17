@@ -158,6 +158,35 @@ test('an ANALYST can import a CSV, manage remediation, inspect audit history, an
   expect((await csvDownload).suggestedFilename()).toMatch(/\.csv$/i);
 });
 
+
+test('workspace owner can invite a teammate who accepts through the invitation page', async ({ page }) => {
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const ownerEmail = `workspace-owner-${suffix}@example.test`;
+  const inviteeEmail = `workspace-invitee-${suffix}@example.test`;
+  await registerAndLogin(page, 'Workspace Owner', ownerEmail);
+
+  await page.getByRole('link', { name: 'Workspace & Team' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace & Team' })).toBeVisible();
+  await expect(page.getByText('Workspace members (1)')).toBeVisible();
+  await page.getByLabel('Email address').fill(inviteeEmail);
+  await page.getByLabel('Workspace role').selectOption('MEMBER');
+  await page.getByRole('button', { name: 'Create invite' }).click();
+
+  const inviteLink = page.getByLabel('Invitation link');
+  await expect(inviteLink).toBeVisible();
+  const inviteUrl = await inviteLink.inputValue();
+  expect(inviteUrl).toContain('/accept-invitation?token=');
+
+  const inviteePage = await page.context().newPage();
+  await registerAndLogin(inviteePage, 'Workspace Invitee', inviteeEmail);
+  await inviteePage.goto(inviteUrl);
+  await expect(inviteePage.getByRole('heading', { name: 'Join a workspace' })).toBeVisible();
+  await inviteePage.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(inviteePage).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+  await expect(inviteePage.locator('#workspace-switcher')).toBeVisible();
+  await expect(inviteePage.getByText('MEMBER', { exact: true })).toBeVisible();
+});
+
 test('authenticated core pages remain usable at a narrow mobile viewport', async ({ page }) => {
   const email = `browser-mobile-${Date.now()}@example.test`;
   await registerAndLogin(page, 'Mobile Browser User', email);
@@ -168,7 +197,8 @@ test('authenticated core pages remain usable at a narrow mobile viewport', async
     ['/assets', 'Asset Inventory'],
     ['/remediation', 'Remediation Command Center'],
     ['/audit', 'Evidence & Audit Timeline'],
-    ['/reports', 'Reporting & Analytics']
+    ['/reports', 'Reporting & Analytics'],
+    ['/workspace', 'Workspace & Team']
   ]) {
     await page.evaluate(nextPath => {
       window.history.pushState({}, '', nextPath);
