@@ -34,6 +34,7 @@ model Organization {
   findings    AssetVulnerability[]
   history     RemediationHistory[]
   reports     Report[]
+  invitations OrganizationInvitation[]
 
   @@index([created_at])
 }
@@ -152,4 +153,22 @@ model Report {
   user         User           @relation(fields: [generated_by], references: [id])
 
   @@index([organization_id, created_at])
+}
+
+model OrganizationInvitation {
+  id              String   @id @default(uuid())
+  organization_id String
+  email           String
+  role            String
+  token_hash      String   @unique
+  created_by      String
+  expires_at      DateTime
+  accepted_at     DateTime?
+  created_at      DateTime @default(now())
+
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+  creator      User         @relation("InvitationCreator", fields: [created_by], references: [id])
+
+  @@index([organization_id, email])
+  @@index([expires_at])
 }
