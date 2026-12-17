@@ -20,6 +20,8 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 - [x] CodeQL static analysis runs on the pull-request branch.
 - [x] Document architecture, threat model, security policy, and local setup.
 - [x] Add database-backed API integration tests for registration, role-gated imports, protected reads, remediation updates, audit history, and PDF/CSV exports.
+- [x] Add initial Playwright browser coverage for protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out.
+- [ ] Expand browser coverage to scan imports, remediation workflows, reports, mobile viewports, and cross-browser execution.
 - [ ] Add coverage reporting and publish a measured baseline; do not advertise an arbitrary coverage percentage.
 - [ ] Replace CI dependency installation with a reproducible lockfile-based install and verify clean-install behavior.
 
@@ -67,7 +69,7 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 
 The current pull-request branch now runs GitHub Actions CI with Prisma validation/client generation, Node unit tests, a disposable SQLite database push, database-backed API integration tests, and a Vite production build. CodeQL runs separately on the pull-request branch. Confirm the latest head's run results before describing them as passing.
 
-These checks do not prove that the application is production-ready. Browser-based end-to-end testing, production database validation, tenant isolation, and a full operational review remain outstanding.
+These checks do not prove that the application is production-ready. Initial Playwright browser tests cover protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out. Broader cross-browser/mobile workflows, production database validation, tenant isolation, and a full operational review remain outstanding.
 
 ## Contribution path
 
