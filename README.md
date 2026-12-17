@@ -87,3 +87,18 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 ## License
 
 No license has been selected yet. Until one is added, standard copyright applies.
+
+## Hackathon demo dataset (local development only)
+
+VulnTrack includes a clearly labelled synthetic dataset to make a repeatable live demonstration possible without importing real customer or infrastructure data.
+
+1. Create a local account through the registration screen.
+2. In a local, non-production `.env`, set:
+   ```env
+   ENABLE_DEMO_SEED=true
+   DEMO_USER_EMAIL=your-existing-local-account@example.com
+   ```
+3. Run `npm run demo:seed`.
+4. Open Dashboard, Assets, Risk Intelligence, Remediation Center, and Audit Timeline.
+
+The seed command refuses to run in production, requires explicit opt-in, and uses reserved documentation IP addresses (192.0.2.0/24). All seeded findings are labelled `DEMO` and are synthetic examples, not real scan results. The command does not create a default password or administrator account.
