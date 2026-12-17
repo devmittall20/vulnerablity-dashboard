@@ -65,6 +65,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(listedUsers.length, 1);
     assert.equal(listedUsers[0].email, undefined, 'user directory does not expose email addresses');
 
+    await prisma.organizationMembership.update({ where: { organization_id_user_id: { organization_id: registrationBody.user.organization.id, user_id: loginBody.user.id } }, data: { role: 'MEMBER' } });
     const importDenied = await request('/api/scans/import', {
       method: 'POST',
       headers: authHeaders
