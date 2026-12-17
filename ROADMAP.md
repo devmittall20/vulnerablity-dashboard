@@ -19,13 +19,13 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 - [x] CI validates the Prisma schema, generates the client, runs the current automated test suite, and builds the frontend.
 - [x] CodeQL static analysis runs on the pull-request branch.
 - [x] Document architecture, threat model, security policy, and local setup.
-- [ ] Add database-backed API integration tests for registration, authorization, imports, remediation updates, and report exports. (Pure remediation payload validation now has unit coverage.)
+- [x] Add database-backed API integration tests for registration, role-gated imports, protected reads, remediation updates, audit history, and PDF/CSV exports.
 - [ ] Add coverage reporting and publish a measured baseline; do not advertise an arbitrary coverage percentage.
 - [ ] Replace CI dependency installation with a reproducible lockfile-based install and verify clean-install behavior.
 
 ### 2. Data integrity and access boundaries
 
-- [ ] Decide and document the tenancy model: intentionally shared workspace or isolated organizations.
+- [x] Document the current single shared workspace boundary; organization isolation remains a prerequisite for any multi-tenant release.
 - [ ] If multi-tenant, add organization membership and enforce tenant scoping in every read, write, export, and audit query.
 - [ ] Add authorization regression tests for role boundaries and object-level access.
 - [ ] Add database constraints and migration tests for asset/finding identity and remediation history.
@@ -65,9 +65,9 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 
 ## Current verified baseline
 
-The current pull-request branch has passing GitHub Actions CI and CodeQL checks for the head commit recorded in the PR. CI currently validates the schema, generates Prisma Client, runs the existing Node test suite, and builds the frontend.
+The current pull-request branch now runs GitHub Actions CI with Prisma validation/client generation, Node unit tests, a disposable SQLite database push, database-backed API integration tests, and a Vite production build. CodeQL runs separately on the pull-request branch. Confirm the latest head's run results before describing them as passing.
 
-These checks do not prove that the application is production-ready. Browser-based end-to-end testing, database-backed API integration testing, production database validation, and a full operational review remain outstanding.
+These checks do not prove that the application is production-ready. Browser-based end-to-end testing, production database validation, tenant isolation, and a full operational review remain outstanding.
 
 ## Contribution path
 
