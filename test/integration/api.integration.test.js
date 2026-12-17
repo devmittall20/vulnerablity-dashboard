@@ -42,7 +42,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     }));
     assert.equal(registration.status, 201);
     const registrationBody = await registration.json();
-    assert.equal(registrationBody.user.role, 'MEMBER', 'public registration cannot grant privileged roles');
+    assert.equal(registrationBody.user.role, 'OWNER', 'new signup receives ownership only of its newly created private workspace');
 
     const login = await request('/api/auth/login', json('POST', {
       email: 'integration@example.test',
@@ -72,6 +72,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(importDenied.status, 403, 'MEMBER users cannot import scanner reports');
 
     const user = await prisma.user.findUnique({ where: { email: 'integration@example.test' } });
+    await prisma.organizationMembership.update({ where: { organization_id_user_id: { organization_id: registrationBody.user.organization.id, user_id: user.id } }, data: { role: 'ANALYST' } });
     await prisma.user.update({ where: { id: user.id }, data: { role: 'ANALYST' } });
     const analystLogin = await request('/api/auth/login', json('POST', {
       email: 'integration@example.test',
@@ -100,13 +101,14 @@ test('API integration: authentication, authorization boundary, and remediation a
     assert.equal(scanHistory.status, 200);
     assert.equal((await scanHistory.json()).length, 1);
 
-    const asset = await prisma.asset.create({ data: { hostname: 'integration-host', ip_address: '192.0.2.44' } });
-    const scan = await prisma.scan.create({ data: { scanner_name: 'integration-test', imported_by: user.id } });
+    const organizationId = registrationBody.user.organization.id;
+    const asset = await prisma.asset.create({ data: { organization_id: organizationId, hostname: 'integration-host', ip_address: '192.0.2.44' } });
+    const scan = await prisma.scan.create({ data: { organization_id: organizationId, scanner_name: 'integration-test', imported_by: user.id } });
     const vulnerability = await prisma.vulnerability.create({
       data: { title: '=SUM(1,1)', description: 'Synthetic test record only', severity: 'High', cvss_score: 8.1 }
     });
     const finding = await prisma.assetVulnerability.create({
-      data: { asset_id: asset.id, vulnerability_id: vulnerability.id, scan_id: scan.id, status: 'Open', risk_score: 7.5 }
+      data: { organization_id: organizationId, asset_id: asset.id, vulnerability_id: vulnerability.id, scan_id: scan.id, status: 'Open', risk_score: 7.5 }
     });
 
     const invalidUpdate = await request(`/api/vulnerabilities/${finding.id}`, json('PUT', { status: 'Closed' }, loginBody.token));
