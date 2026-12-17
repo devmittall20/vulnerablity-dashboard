@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 const Sidebar = () => {
   const { user, token, logout, switchWorkspace } = useContext(AuthContext);
   const [workspaces, setWorkspaces] = useState([]);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!token) return;
@@ -25,7 +26,6 @@ const Sidebar = () => {
       toast.error(result.message);
     }
   };
-  const navigate = useNavigate();
 
   const handleLogout = () => {
     logout();
