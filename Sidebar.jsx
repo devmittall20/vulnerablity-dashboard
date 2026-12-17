@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert, Server, History, BrainCircuit, ClipboardCheck, History as AuditIcon } from 'lucide-react';
+import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert, Server, History, BrainCircuit, ClipboardCheck, History as AuditIcon, Users } from 'lucide-react';
 import { AuthContext } from './AuthContext';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -107,6 +107,10 @@ const Sidebar = () => {
 
         <NavLink to="/reports" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
           <FileText size={18} /> Reports
+        </NavLink>
+
+        <NavLink to="/workspace" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <Users size={18} /> Workspace & Team
         </NavLink>
 
         {(['OWNER', 'ADMIN', 'ANALYST'].includes(user?.role)) && (
