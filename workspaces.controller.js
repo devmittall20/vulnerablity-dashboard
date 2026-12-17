@@ -1,5 +1,7 @@
 const { createHash, randomBytes } = require('node:crypto');
 const prisma = require('./db');
+const jwt = require('jsonwebtoken');
+const { jwtSecret } = require('./config');
 const { isValidEmail } = require('./email.validation');
 
 const hashToken = token => createHash('sha256').update(token).digest('hex');
@@ -86,4 +88,27 @@ const acceptInvitation = async (req, res) => {
   }
 };
 
-module.exports = { listWorkspaces, createInvitation, acceptInvitation };
+
+const switchWorkspace = async (req, res) => {
+  try {
+    const organizationId = typeof req.body.organizationId === 'string' ? req.body.organizationId : '';
+    if (!organizationId) return res.status(400).json({ message: 'Select a valid workspace.' });
+    const membership = await prisma.organizationMembership.findUnique({
+      where: { organization_id_user_id: { organization_id: organizationId, user_id: req.user.id } },
+      include: { organization: { select: { id: true, name: true } }, user: { select: { id: true, name: true, email: true } } }
+    });
+    if (!membership) return res.status(403).json({ message: 'You are not a member of the selected workspace.' });
+    const token = jwt.sign({ id: req.user.id, orgId: organizationId, role: membership.role }, jwtSecret, {
+      expiresIn: '1h', issuer: 'vulntrack', audience: 'vulntrack-web'
+    });
+    return res.json({
+      token,
+      user: { ...membership.user, role: membership.role, organization: membership.organization }
+    });
+  } catch (error) {
+    console.error('Workspace switch failed:', error);
+    return res.status(500).json({ message: 'Unable to switch workspace.' });
+  }
+};
+
+module.exports = { listWorkspaces, createInvitation, acceptInvitation, switchWorkspace };
