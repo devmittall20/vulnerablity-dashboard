@@ -7,6 +7,9 @@ import Dashboard from './Dashboard';
 import ImportScan from './ImportScan';
 import Vulnerabilities from './Vulnerabilities';
 import Reports from './Reports';
+import Assets from './Assets';
+import Scans from './Scans';
+import RiskIntelligence from './RiskIntelligence';
 import Sidebar from './Sidebar';
 import { Toaster } from 'react-hot-toast';
 
@@ -54,6 +57,9 @@ function App() {
               </ProtectedRoute>
             } 
           />
+          <Route path="/assets" element={<ProtectedRoute><DashboardLayout><Assets /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/scans" element={<ProtectedRoute><DashboardLayout><Scans /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/risk-intelligence" element={<ProtectedRoute><DashboardLayout><RiskIntelligence /></DashboardLayout></ProtectedRoute>} />
           <Route 
             path="/vulnerabilities" 
             element={
