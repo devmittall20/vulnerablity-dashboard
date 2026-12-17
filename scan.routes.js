@@ -1,14 +1,15 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('node:path');
-const os = require('node:os');
 const { uploadScan, getScanHistory } = require('./scan.controller');
 const authMiddleware = require('./auth.middleware');
 const roleMiddleware = require('./role.middleware');
+const rateLimit = require('express-rate-limit');
 const configuredMb = Number(process.env.MAX_UPLOAD_MB) || 10;
 const maxBytes = Math.max(1, Math.min(configuredMb, 50)) * 1024 * 1024;
+const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
 const upload = multer({
-  dest: path.join(os.tmpdir(), 'vulntrack-uploads'),
+  storage: multer.memoryStorage(),
   limits: { fileSize: maxBytes, files: 1, fields: 5, parts: 6 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -18,5 +19,5 @@ const upload = multer({
 });
 const router = express.Router();
 router.get('/', authMiddleware, getScanHistory);
-router.post('/import', authMiddleware, roleMiddleware(['ADMIN', 'ANALYST']), upload.single('file'), uploadScan);
+router.post('/import', authMiddleware, roleMiddleware(['ADMIN', 'ANALYST']), uploadLimiter, upload.single('file'), uploadScan);
 module.exports = router;
