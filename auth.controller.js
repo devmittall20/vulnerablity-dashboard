@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('./db');
 const { jwtSecret } = require('./config');
+const { isValidEmail } = require('./email.validation');
 
 const isValidEmail = value => {
   if (typeof value !== 'string' || value.length > 254 || value.trim() !== value || /\s/.test(value)) return false;
