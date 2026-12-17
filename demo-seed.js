@@ -27,7 +27,12 @@ async function main(){
  const scan=await prisma.scan.findFirst({where:{organization_id:organizationId,scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
  const scanRecord=scan?await prisma.scan.update({where:{id:scan.id},data:{scan_date:new Date()}}):await prisma.scan.create({data:{organization_id:organizationId,scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
  const assets={};
- for(const item of demoAssets)assets[item.ip_address]=await prisma.asset.upsert({where:{organization_id_ip_address:{organization_id:organizationId,ip_address:item.ip_address}},update:item,create:{...item,organization_id:organizationId}});
+ for(const item of demoAssets){
+  const existing=await prisma.asset.findFirst({where:{organization_id:organizationId,ip_address:item.ip_address}});
+  assets[item.ip_address]=existing
+   ? await prisma.asset.update({where:{id:existing.id},data:item})
+   : await prisma.asset.create({data:{...item,organization_id:organizationId}});
+ }
  await prisma.$transaction(async tx=>{
   for(const item of demoFindings){
    let vuln=await tx.vulnerability.findFirst({where:{organization_id:organizationId,title:item.title}});
@@ -35,11 +40,10 @@ async function main(){
    vuln=vuln?await tx.vulnerability.update({where:{id:vuln.id},data}):await tx.vulnerability.create({data});
    const asset=assets[item.asset];
    const due=new Date();due.setDate(due.getDate()+item.days);
-   const link=await tx.assetVulnerability.upsert({
-    where:{organization_id_asset_id_vulnerability_id:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id}},
-    update:{scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)},
-    create:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}
-   });
+   const existingLink=await tx.assetVulnerability.findFirst({where:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id}});
+   const link=existingLink
+    ? await tx.assetVulnerability.update({where:{id:existingLink.id},data:{scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}})
+    : await tx.assetVulnerability.create({data:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}});
    if(item.status!=='Open'){
     const note='SYNTHETIC DEMO EVENT — illustrative remediation workflow only.';
     const prior=await tx.remediationHistory.findFirst({where:{organization_id:organizationId,asset_vuln_id:link.id,notes:note}});
