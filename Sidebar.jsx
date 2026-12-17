@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert } from 'lucide-react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 
 const Sidebar = () => {
   const { user, logout } = useContext(AuthContext);
