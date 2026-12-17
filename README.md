@@ -58,10 +58,10 @@ The tenant schema adds nullable organization references so legacy data can be as
    ```env
    LEGACY_OWNER_EMAIL=verified-existing-account@example.com
    ```
-5. Run `npm run db:backfill-workspaces`. It creates/uses a clearly named legacy workspace, adds memberships only for accounts with no existing workspace membership, assigns unscoped customer records, and clones imported vulnerability metadata into the appropriate workspace. It does not give newly registered accounts automatic access to legacy data.
+5. Run `npm run db:backfill-workspaces`. It creates/uses a clearly named legacy workspace, adds memberships only for accounts with no existing workspace membership (plus the explicitly selected legacy owner), assigns unscoped customer records, and clones imported vulnerability metadata into the appropriate workspace. It does not give newly registered accounts automatic access to legacy data.
 6. Verify the reported unassigned-record count is zero, test login and access for the legacy owner, and inspect the migrated records before reopening access.
 
-For production, the script also requires `CONFIRM_LEGACY_WORKSPACE_BACKFILL=true`; this explicit flag does not replace a backup, restore test, maintenance plan, or review. If no `LEGACY_OWNER_EMAIL` is provided, the script preserves legacy roles but does not invent an OWNER. Existing users who already have a workspace are not silently added to the legacy workspace.
+For production, the script also requires `CONFIRM_LEGACY_WORKSPACE_BACKFILL=true`; this explicit flag does not replace a backup, restore test, maintenance plan, or review. If no `LEGACY_OWNER_EMAIL` is provided, the script preserves legacy roles but does not invent an OWNER. Existing users who already have a workspace are not silently added to the legacy workspace; only the exact LEGACY_OWNER_EMAIL account is added if explicitly selected.
 
 ## Workspace roles
 
