@@ -97,11 +97,11 @@ test('API integration: authentication, authorization boundary, and remediation a
     const csvResponse = await request('/api/reports/download?type=csv', { headers: authHeaders });
     assert.equal(csvResponse.status, 200);
     const csvText = await csvResponse.text();
-    assert.match(csvText, /'=SUM\\(1,1\\)/, 'CSV export neutralizes spreadsheet formula prefixes');
+    assert.ok(csvText.includes("'=SUM(1,1)"), 'CSV export neutralizes spreadsheet formula prefixes');
 
     const pdfResponse = await request('/api/reports/download?type=pdf', { headers: authHeaders });
     assert.equal(pdfResponse.status, 200);
-    assert.match(pdfResponse.headers.get('content-type'), /application\\/pdf/);
+    assert.ok(pdfResponse.headers.get('content-type').includes('application/pdf'));
     assert.ok((await pdfResponse.arrayBuffer()).byteLength > 0);
 
     const auditResponse = await request('/api/audit', { headers: authHeaders });
