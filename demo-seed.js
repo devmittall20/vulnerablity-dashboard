@@ -21,10 +21,13 @@ async function main(){
  if(!email)throw new Error('Set DEMO_USER_EMAIL to an existing local account. The seed script does not create demo credentials.');
  const user=await prisma.user.findUnique({where:{email}});
  if(!user)throw new Error('DEMO_USER_EMAIL must belong to an existing account.');
- const scan=await prisma.scan.findFirst({where:{scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
- const scanRecord=scan?await prisma.scan.update({where:{id:scan.id},data:{scan_date:new Date()}}):await prisma.scan.create({data:{scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
+ const membership=await prisma.organizationMembership.findFirst({where:{user_id:user.id},orderBy:{created_at:'asc'}});
+ if(!membership)throw new Error('DEMO_USER_EMAIL must belong to a workspace. Run the workspace backfill if this is a legacy account.');
+ const organizationId=membership.organization_id;
+ const scan=await prisma.scan.findFirst({where:{organization_id:organizationId,scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
+ const scanRecord=scan?await prisma.scan.update({where:{id:scan.id},data:{scan_date:new Date()}}):await prisma.scan.create({data:{organization_id:organizationId,scanner_name:'VulnTrack Synthetic Demo Dataset',imported_by:user.id}});
  const assets={};
- for(const item of demoAssets)assets[item.ip_address]=await prisma.asset.upsert({where:{ip_address:item.ip_address},update:item,create:item});
+ for(const item of demoAssets)assets[item.ip_address]=await prisma.asset.upsert({where:{organization_id_ip_address:{organization_id:organizationId,ip_address:item.ip_address}},update:item,create:{...item,organization_id:organizationId}});
  await prisma.$transaction(async tx=>{
   for(const item of demoFindings){
    let vuln=await tx.vulnerability.findFirst({where:{title:item.title}});
@@ -33,14 +36,14 @@ async function main(){
    const asset=assets[item.asset];
    const due=new Date();due.setDate(due.getDate()+item.days);
    const link=await tx.assetVulnerability.upsert({
-    where:{asset_id_vulnerability_id:{asset_id:asset.id,vulnerability_id:vuln.id}},
+    where:{organization_id_asset_id_vulnerability_id:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id}},
     update:{scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)},
-    create:{asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}
+    create:{organization_id:organizationId,asset_id:asset.id,vulnerability_id:vuln.id,scan_id:scanRecord.id,status:item.status,due_date:due,risk_score:calculateRiskScore(item.cvss,asset.criticality,asset.exposure)}
    });
    if(item.status!=='Open'){
     const note='SYNTHETIC DEMO EVENT — illustrative remediation workflow only.';
-    const prior=await tx.remediationHistory.findFirst({where:{asset_vuln_id:link.id,notes:note}});
-    if(!prior)await tx.remediationHistory.create({data:{asset_vuln_id:link.id,changed_by:user.id,old_status:'Open',new_status:item.status,notes:note}});
+    const prior=await tx.remediationHistory.findFirst({where:{organization_id:organizationId,asset_vuln_id:link.id,notes:note}});
+    if(!prior)await tx.remediationHistory.create({data:{organization_id:organizationId,asset_vuln_id:link.id,changed_by:user.id,old_status:'Open',new_status:item.status,notes:note}});
    }
   }
  });
