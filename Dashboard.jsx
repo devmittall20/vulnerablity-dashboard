@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid
@@ -48,7 +48,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get('http://localhost:5000/api/dashboard/stats', {
+    axios.get('/api/dashboard/stats', {
       headers: { Authorization: `Bearer ${token}` }
     }).then(res => setStats(res.data)).catch(console.error).finally(() => setLoading(false));
   }, [token]);
