@@ -7,39 +7,60 @@ async function backfillWorkspaces() {
   if (process.env.NODE_ENV === 'production' && process.env.CONFIRM_LEGACY_WORKSPACE_BACKFILL !== 'true') {
     throw new Error('Production backfill blocked. Review a backup/restore first, then explicitly set CONFIRM_LEGACY_WORKSPACE_BACKFILL=true for the approved maintenance window.');
   }
+
+  const [unassignedAssets, unassignedScans, unassignedFindings, unassignedHistory, unassignedReports, usersWithoutMembership] = await Promise.all([
+    prisma.asset.count({ where: { organization_id: null } }),
+    prisma.scan.count({ where: { organization_id: null } }),
+    prisma.assetVulnerability.count({ where: { organization_id: null } }),
+    prisma.remediationHistory.count({ where: { organization_id: null } }),
+    prisma.report.count({ where: { organization_id: null } }),
+    prisma.user.findMany({ where: { memberships: { none: {} } }, select: { id: true, email: true, role: true } })
+  ]);
+
+  const unassignedCount = unassignedAssets + unassignedScans + unassignedFindings + unassignedHistory + unassignedReports;
+  if (!unassignedCount && !usersWithoutMembership.length) {
+    console.log('No legacy records or users require workspace backfill.');
+    return;
+  }
+
   const organization = await prisma.organization.upsert({
     where: { slug: 'legacy-shared-workspace' },
     update: {},
     create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
   });
-  const users = await prisma.user.findMany({ select: { id: true, role: true } });
+  const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
+  if (ownerEmail && !usersWithoutMembership.some(user => user.email === ownerEmail)) {
+    throw new Error('LEGACY_OWNER_EMAIL must identify an existing account that has no workspace membership yet.');
+  }
+
   await prisma.$transaction(async tx => {
-    for (const user of users) {
-      await tx.organizationMembership.upsert({
-        where: { organization_id_user_id: { organization_id: organization.id, user_id: user.id } },
-        update: {},
-        create: { organization_id: organization.id, user_id: user.id, role: roleForLegacyUser(user.role) }
+    for (const user of usersWithoutMembership) {
+      const role = user.email === ownerEmail ? 'OWNER' : roleForLegacyUser(user.role);
+      await tx.organizationMembership.create({
+        data: { organization_id: organization.id, user_id: user.id, role }
       });
     }
+
     await tx.asset.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.scan.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.assetVulnerability.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.remediationHistory.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.report.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
-    const legacyFindings = await tx.assetVulnerability.findMany({
-      where: { organization_id: organization.id },
+
+    const findings = await tx.assetVulnerability.findMany({
+      where: { organization_id: { not: null } },
       include: { vulnerability: true }
     });
     const scopedVulnerabilities = new Map();
-    for (const finding of legacyFindings) {
+    for (const finding of findings) {
       const original = finding.vulnerability;
-      if (original.organization_id === organization.id) continue;
-      const key = original.id;
+      if (original.organization_id === finding.organization_id) continue;
+      const key = `${finding.organization_id}:${original.id}`;
       let scopedId = scopedVulnerabilities.get(key);
       if (!scopedId) {
         const scoped = await tx.vulnerability.create({
           data: {
-            organization_id: organization.id,
+            organization_id: finding.organization_id,
             cve_id: original.cve_id,
             title: original.title,
             description: original.description,
@@ -52,26 +73,25 @@ async function backfillWorkspaces() {
         scopedId = scoped.id;
         scopedVulnerabilities.set(key, scopedId);
       }
-      await tx.assetVulnerability.update({
-        where: { id: finding.id },
-        data: { vulnerability_id: scopedId }
-      });
+      await tx.assetVulnerability.update({ where: { id: finding.id }, data: { vulnerability_id: scopedId } });
     }
   });
-  const [unassignedAssets, unassignedScans, unassignedFindings, unassignedHistory, unassignedReports] = await Promise.all([
+
+  const remaining = await Promise.all([
     prisma.asset.count({ where: { organization_id: null } }),
     prisma.scan.count({ where: { organization_id: null } }),
     prisma.assetVulnerability.count({ where: { organization_id: null } }),
     prisma.remediationHistory.count({ where: { organization_id: null } }),
     prisma.report.count({ where: { organization_id: null } })
   ]);
-  if (unassignedAssets + unassignedScans + unassignedFindings + unassignedHistory + unassignedReports !== 0) {
-    throw new Error('Backfill verification failed: some legacy records remain unassigned.');
-  }
+  if (remaining.some(count => count !== 0)) throw new Error('Backfill verification failed: some customer records remain unassigned.');
+
   console.log(JSON.stringify({
     workspaceId: organization.id,
     workspace: organization.name,
-    membershipsCreatedOrVerified: users.length,
+    legacyMembershipsCreated: usersWithoutMembership.length,
+    legacyRecordsAssigned: unassignedCount,
+    explicitOwnerConfigured: Boolean(ownerEmail),
     unassignedRecords: 0
   }, null, 2));
 }
