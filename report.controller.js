@@ -26,7 +26,7 @@ const downloadReport = async (req, res) => {
         'Due Date': v.due_date ? v.due_date.toISOString().split('T')[0] : 'N/A',
         'Tags': v.vulnerability.tags || 'None'
       }));
-      const safeCell = value => typeof value === 'string' && /^[\\s]*[=+\\-@]/.test(value) ? `'${value}` : value;
+      const safeCell = value => typeof value === 'string' && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
       const safeData = data.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, safeCell(value)])));
       const json2csvParser = new Parser();
       const csv = json2csvParser.parse(safeData);
