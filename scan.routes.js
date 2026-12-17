@@ -7,6 +7,7 @@ const roleMiddleware = require('./role.middleware');
 const rateLimit = require('express-rate-limit');
 const configuredMb = Number(process.env.MAX_UPLOAD_MB) || 10;
 const maxBytes = Math.max(1, Math.min(configuredMb, 50)) * 1024 * 1024;
+const readLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false });
 const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -18,6 +19,6 @@ const upload = multer({
   }
 });
 const router = express.Router();
-router.get('/', authMiddleware, getScanHistory);
+router.get('/', authMiddleware, readLimiter, getScanHistory);
 router.post('/import', authMiddleware, roleMiddleware(['ADMIN', 'ANALYST']), uploadLimiter, upload.single('file'), uploadScan);
 module.exports = router;
