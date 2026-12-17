@@ -1,42 +1,56 @@
 # Threat Model
 
 ## Assets to protect
-- User credentials and session tokens.
-- Uploaded scanner exports and infrastructure metadata.
-- Asset inventory, vulnerability findings, assignments, and reports.
-- Administrator privileges and database integrity.
+
+- User credentials, session tokens, and workspace memberships.
+- Uploaded scanner exports and customer infrastructure metadata.
+- Organization-owned assets, scans, imported vulnerability descriptions, findings, assignments, remediation history, and reports.
+- Workspace ownership, invitation tokens, and database integrity.
 
 ## Trust boundaries
+
 - Browser to API.
 - Public registration and login endpoints.
-- Authenticated users and privileged scan-import operations.
+- User identity versus organization-scoped membership roles.
+- Active workspace selection and workspace switching.
+- Invitation creation, token delivery, and acceptance.
 - Uploaded files to parser and database.
 - Application process to database and deployment environment.
 
 ## Threats and mitigations
+
 | Threat | Mitigation |
 | --- | --- |
-| Privilege escalation during registration | Server always assigns MEMBER; admin promotion is a trusted operator task |
+| Privilege escalation during public registration | Public registration ignores role and organization fields; creates OWNER only in a newly created private workspace |
+| Forged or stale workspace claims | JWT signature/issuer/audience/expiry validation plus database membership lookup on every protected request |
+| Cross-tenant object access | Controllers scope reads, writes, aggregates, assignee checks, audit history, member directory, and exports to active organization |
+| Unauthorized workspace switching | Switch endpoint requires an existing membership; caller-supplied organization ID alone is not authorization |
+| Invitation theft or replay | High-entropy random token, SHA-256 hash at rest, seven-day expiry, exact email match, atomic single-use claim |
+| Invitation role escalation | Role allowlist; only OWNER can invite ADMIN; ADMIN can invite ANALYST/MEMBER |
 | Credential guessing | Authentication endpoint rate limit; bcrypt password hashing |
-| Forged or expired tokens | Required secret, issuer/audience checks, short expiry |
 | Oversized uploads | Multer file-size and part limits |
 | Malformed or unsupported imports | XML validation, normalized field limits, reject empty imports |
 | Partial scan writes | Database transaction |
 | Cross-origin browser requests | Configurable CORS allowlist |
 | Accidental secret exposure | Environment example only; .env ignored |
-| Sensitive inventory disclosure | Authenticated routes and deployment access controls |
 
-## Workspace boundary
+## Workspace isolation boundary
 
-The current data model is a single shared workspace. Every authenticated account can read shared assets, findings, dashboard summaries, audit events, user directory entries, and report exports. MEMBER accounts can update remediation fields; ADMIN / ANALYST roles are required for scanner imports. This is a deliberate current limitation, not tenant isolation. Do not deploy it to separate customers or organizations. Multi-tenant use requires organization membership, tenant-scoped queries and exports, and object-level authorization regression tests across every API route.
+The application implements organization-scoped memberships and database-backed active-workspace authorization. Customer records are queried by the verified organization context; vulnerability metadata is tenant-owned; assignee lookup checks same-workspace membership; cross-tenant finding updates return not-found. Integration tests exercise same-IP assets across tenants, scoped listings/exports, assignment rejection, invitation expiry/replay, and workspace switching.
+
+The schema retains nullable organization references temporarily to permit staged legacy backfill. New writes set organization IDs and application queries fail closed for unassigned records. Before production, a reviewed versioned migration must make these references non-null and add database-enforced composite uniqueness and relation-consistency constraints. Do not claim production-grade isolation until those constraints and the full CI matrix are verified.
 
 ## Residual risks
-- Browser-memory JWTs are lost on refresh; a production cookie-based session design would need CSRF controls.
-- Uploaded report data can still be sensitive; retention, backups, and access logging need deployment-specific policy.
+
+- Browser-memory JWTs are lost on refresh; production cookie-based sessions would require CSRF controls.
+- Invitation tokens are returned once for trusted manual delivery; no email provider or invitation revocation UI is configured.
+- Nullable tenant references remain during staged migration; legacy backfill requires a verified backup and explicit owner selection.
+- Imported reports can contain sensitive infrastructure data; retention, backups, and access logging need deployment-specific policy.
 - The heuristic risk score is not CVSS, EPSS, or a certified risk model.
-- SQLite is suitable for local development, not necessarily concurrent production workloads.
+- Remediation history is application-level and not tamper-proof.
+- SQLite is for local development and CI; production database selection, migration operations, and restore tests remain outstanding.
 - In-process rate limits do not coordinate across multiple API instances; production horizontal scaling needs a shared rate-limit store.
-- The current shared-workspace model has no organization-level isolation.
 
 ## Assumptions
-Users import reports they are authorized to access. Operators provision privileged roles through a controlled process. Production deployments enforce HTTPS and least privilege.
+
+Users import reports they are authorized to access. Operators protect the database and JWT secret, share invitation tokens only with intended recipients, verify backups before migration, and enforce HTTPS and least privilege in production.
