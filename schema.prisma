@@ -33,6 +33,7 @@ model Organization {
   assets      Asset[]
   scans       Scan[]
   findings    AssetVulnerability[]
+  vulnerabilities Vulnerability[]
   history     RemediationHistory[]
   reports     Report[]
   invitations OrganizationInvitation[]
@@ -88,6 +89,7 @@ model Scan {
 
 model Vulnerability {
   id                String   @id @default(uuid())
+  organization_id   String?
   cve_id            String?
   title             String
   description       String
@@ -96,8 +98,10 @@ model Vulnerability {
   remediation_steps String?
   tags              String?
 
+  organization Organization? @relation(fields: [organization_id], references: [id])
   assets AssetVulnerability[]
 
+  @@index([organization_id, cve_id])
   @@index([cve_id])
   @@index([severity])
 }
