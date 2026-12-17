@@ -106,7 +106,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     const asset = await prisma.asset.create({ data: { organization_id: organizationId, hostname: 'integration-host', ip_address: '192.0.2.44' } });
     const scan = await prisma.scan.create({ data: { organization_id: organizationId, scanner_name: 'integration-test', imported_by: user.id } });
     const vulnerability = await prisma.vulnerability.create({
-      data: { title: '=SUM(1,1)', description: 'Synthetic test record only', severity: 'High', cvss_score: 8.1 }
+      data: { organization_id: organizationId, title: '=SUM(1,1)', description: 'Synthetic test record only', severity: 'High', cvss_score: 8.1 }
     });
     const finding = await prisma.assetVulnerability.create({
       data: { organization_id: organizationId, asset_id: asset.id, vulnerability_id: vulnerability.id, scan_id: scan.id, status: 'Open', risk_score: 7.5 }
