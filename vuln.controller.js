@@ -1,59 +1,27 @@
-const prisma = require('./db');
-
-const getVulnerabilities = async (req, res) => {
-  try {
-    const assetVulns = await prisma.assetVulnerability.findMany({
-      include: {
-        vulnerability: true,
-        asset: true
-      },
-      orderBy: {
-        risk_score: 'desc'
-      }
-    });
-
-    res.json(assetVulns);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Error fetching vulnerabilities', error: error.message });
-  }
+const prisma=require('./db');
+const VALID_STATUSES=new Set(['Open','Assigned','In Progress','Resolved','Verified','Risk Accepted']);
+const getVulnerabilities=async(req,res)=>{
+ try{const data=await prisma.assetVulnerability.findMany({include:{vulnerability:true,asset:true,user:{select:{id:true,name:true,email:true}}},orderBy:{risk_score:'desc'}});return res.json(data);}
+ catch(error){console.error('Vulnerability listing failed:',error);return res.status(500).json({message:'Unable to fetch vulnerabilities.'});}
 };
-
-const updateVulnerability = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, assigned_to, due_date } = req.body;
-
-    const currentVuln = await prisma.assetVulnerability.findUnique({ where: { id } });
-    if (!currentVuln) return res.status(404).json({ message: 'Not found' });
-
-    const updated = await prisma.assetVulnerability.update({
-      where: { id },
-      data: {
-        status: status || currentVuln.status,
-        assigned_to: assigned_to !== undefined ? assigned_to : currentVuln.assigned_to,
-        due_date: due_date ? new Date(due_date) : currentVuln.due_date
-      }
-    });
-
-    // Record history if status changed
-    if (status && status !== currentVuln.status) {
-      await prisma.remediationHistory.create({
-        data: {
-          asset_vuln_id: id,
-          changed_by: req.user.id,
-          old_status: currentVuln.status,
-          new_status: status,
-          notes: 'Status updated via dashboard'
-        }
-      });
-    }
-
-    res.json({ message: 'Updated successfully', data: updated });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Error updating vulnerability' });
+const updateVulnerability=async(req,res)=>{
+ try{
+  const {id}=req.params,{status,assigned_to,due_date}=req.body;
+  const current=await prisma.assetVulnerability.findUnique({where:{id}});
+  if(!current)return res.status(404).json({message:'Vulnerability record not found.'});
+  if(status!==undefined&&!VALID_STATUSES.has(status))return res.status(400).json({message:'Unsupported remediation status.'});
+  if(assigned_to!==undefined&&assigned_to!==null){
+   const assignee=await prisma.user.findUnique({where:{id:assigned_to},select:{id:true}});
+   if(!assignee)return res.status(400).json({message:'Selected assignee does not exist.'});
   }
+  let parsedDueDate=current.due_date;
+  if(due_date!==undefined){parsedDueDate=due_date?new Date(due_date):null;if(parsedDueDate&&!Number.isFinite(parsedDueDate.getTime()))return res.status(400).json({message:'Due date is invalid.'});}
+  const updated=await prisma.$transaction(async tx=>{
+   const record=await tx.assetVulnerability.update({where:{id},data:{status:status??current.status,assigned_to:assigned_to===undefined?current.assigned_to:assigned_to,due_date:parsedDueDate}});
+   if(status&&status!==current.status)await tx.remediationHistory.create({data:{asset_vuln_id:id,changed_by:req.user.id,old_status:current.status,new_status:status,notes:'Status updated from the vulnerability dashboard.'}});
+   return record;
+  });
+  return res.json({message:'Vulnerability updated successfully.',data:updated});
+ }catch(error){console.error('Vulnerability update failed:',error);return res.status(500).json({message:'Unable to update vulnerability.'});}
 };
-
-module.exports = { getVulnerabilities, updateVulnerability };
+module.exports={getVulnerabilities,updateVulnerability};
