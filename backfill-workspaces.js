@@ -26,6 +26,37 @@ async function backfillWorkspaces() {
     await tx.assetVulnerability.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.remediationHistory.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.report.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
+    const legacyFindings = await tx.assetVulnerability.findMany({
+      where: { organization_id: organization.id },
+      include: { vulnerability: true }
+    });
+    const scopedVulnerabilities = new Map();
+    for (const finding of legacyFindings) {
+      const original = finding.vulnerability;
+      if (original.organization_id === organization.id) continue;
+      const key = original.id;
+      let scopedId = scopedVulnerabilities.get(key);
+      if (!scopedId) {
+        const scoped = await tx.vulnerability.create({
+          data: {
+            organization_id: organization.id,
+            cve_id: original.cve_id,
+            title: original.title,
+            description: original.description,
+            severity: original.severity,
+            cvss_score: original.cvss_score,
+            remediation_steps: original.remediation_steps,
+            tags: original.tags
+          }
+        });
+        scopedId = scoped.id;
+        scopedVulnerabilities.set(key, scopedId);
+      }
+      await tx.assetVulnerability.update({
+        where: { id: finding.id },
+        data: { vulnerability_id: scopedId }
+      });
+    }
   });
   const [unassignedAssets, unassignedScans, unassignedFindings, unassignedHistory, unassignedReports] = await Promise.all([
     prisma.asset.count({ where: { organization_id: null } }),
