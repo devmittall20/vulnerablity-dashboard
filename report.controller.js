@@ -1,8 +1,7 @@
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('./db');
 const PDFDocument = require('pdfkit');
 const { Parser } = require('json2csv');
 
-const prisma = new PrismaClient();
 
 const downloadReport = async (req, res) => {
   try {
