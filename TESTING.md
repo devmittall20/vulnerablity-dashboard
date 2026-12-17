@@ -4,7 +4,7 @@
 
 Run from a clean checkout:
 ```sh
-npm install
+npm ci
 npm run db:validate
 npm run db:generate
 npm test
