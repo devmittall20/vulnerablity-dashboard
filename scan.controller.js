@@ -31,4 +31,10 @@ const uploadScan=async(req,res)=>{
  }catch(error){console.error('Scan import failed:',error);const invalid=/No supported|malformed|Unsupported file|Selected format/.test(error.message||'');return res.status(invalid?422:500).json({message:invalid?error.message:'Unable to process the scan file.'});}
  finally{if(req.file?.path)await fs.unlink(req.file.path).catch(()=>{});}
 };
-module.exports={uploadScan};
+const getScanHistory=async(req,res)=>{
+ try{
+  const scans=await prisma.scan.findMany({include:{user:{select:{name:true}},_count:{select:{vulnerabilities:true}}},orderBy:{scan_date:'desc'},take:100});
+  return res.json(scans);
+ }catch(error){console.error('Scan history failed:',error);return res.status(500).json({message:'Unable to fetch scan history.'});}
+};
+module.exports={uploadScan,getScanHistory};
