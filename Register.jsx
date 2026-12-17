@@ -1,5 +1,5 @@
 import React, { useState, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { ShieldAlert, User, Mail, Lock, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 
