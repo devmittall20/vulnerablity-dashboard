@@ -1,6 +1,6 @@
 import React, { useContext } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert, Server, History, BrainCircuit } from 'lucide-react';
 import { AuthContext } from './AuthContext';
 
 const Sidebar = () => {
@@ -50,6 +50,18 @@ const Sidebar = () => {
 
         <NavLink to="/dashboard" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
           <LayoutDashboard size={18} /> Dashboard
+        </NavLink>
+
+        <NavLink to="/assets" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <Server size={18} /> Assets
+        </NavLink>
+
+        <NavLink to="/scans" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <History size={18} /> Scan History
+        </NavLink>
+
+        <NavLink to="/risk-intelligence" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <BrainCircuit size={18} /> Risk Intelligence
         </NavLink>
 
         <NavLink to="/vulnerabilities" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
