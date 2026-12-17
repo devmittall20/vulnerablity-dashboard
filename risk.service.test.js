@@ -24,7 +24,6 @@ test('risk score remains within range and accounts for exposure',()=>{
  assert.equal(calculateRiskScore(5,'Low','Internal'),4);
 });
 
-
 test('email validation rejects malformed and excessively long input safely',()=>{
  assert.equal(isValidEmail('dev@example.com'),true);
  assert.equal(isValidEmail('not-an-email'),false);
@@ -34,7 +33,7 @@ test('email validation rejects malformed and excessively long input safely',()=>
 });
 
 test('CSV parsing accepts an in-memory report buffer',async()=>{
- const rows=await parseBuffer(Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\\n192.0.2.10,demo-host,Demo finding,CVE-2025-1234,High,8.1\\n'),'csv');
+ const rows=await parseBuffer(Buffer.from('IP,Hostname,Title,CVE,Severity,CVSS\n192.0.2.10,demo-host,Demo finding,CVE-2025-1234,High,8.1\n'),'csv');
  assert.equal(rows.length,1);
  assert.equal(rows[0].asset.ip_address,'192.0.2.10');
  assert.equal(rows[0].vulnerability.severity,'High');
@@ -42,7 +41,7 @@ test('CSV parsing accepts an in-memory report buffer',async()=>{
 });
 
 test('empty CSV report is rejected without fabricating findings',async()=>{
- await assert.rejects(()=>parseBuffer(Buffer.from('IP,Hostname,Title\\n'),'csv'),/No supported vulnerability records/);
+ await assert.rejects(()=>parseBuffer(Buffer.from('IP,Hostname,Title\n'),'csv'),/No supported vulnerability records/);
 });
 
 test('XML parsing accepts a Nessus-style report buffer',async()=>{
