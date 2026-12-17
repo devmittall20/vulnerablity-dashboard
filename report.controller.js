@@ -8,6 +8,7 @@ const downloadReport = async (req, res) => {
     const { type, level } = req.query;
 
     const vulns = await prisma.assetVulnerability.findMany({
+      where: { organization_id: req.user.orgId },
       include: { vulnerability: true, asset: true },
       orderBy: { risk_score: 'desc' }
     });
