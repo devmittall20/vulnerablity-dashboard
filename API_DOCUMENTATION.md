@@ -8,6 +8,8 @@ All API endpoints are prefixed with `/api`. Protected endpoints require `Authori
 | POST | `/auth/register` | Public, rate-limited | Create MEMBER account |
 | POST | `/auth/login` | Public, rate-limited | Issue short-lived token |
 | GET | `/dashboard/stats` | Authenticated | Dashboard metrics |
+| GET | `/assets` | Authenticated | Asset inventory and active-risk summaries |
+| GET | `/scans` | Authenticated | Recent scan import history (latest 100) |
 | GET | `/vulnerabilities` | Authenticated | List findings with assets |
 | PUT | `/vulnerabilities/:id` | Authenticated | Update status, assignee, due date |
 | GET | `/users` | Authenticated | List assignable user names and IDs |
