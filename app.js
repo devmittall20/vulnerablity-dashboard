@@ -12,6 +12,7 @@ const vulnRoutes = require('./vuln.routes');
 const userRoutes = require('./user.routes');
 const dashboardRoutes = require('./dashboard.routes');
 const reportRoutes = require('./report.routes');
+const workspacesRoutes = require('./workspaces.routes');
 require('./config');
 
 const app = express();
@@ -28,6 +29,7 @@ app.use('/api/vulnerabilities', vulnRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use((err, _req, res, _next) => {
   console.error('Unhandled request error:', err);
