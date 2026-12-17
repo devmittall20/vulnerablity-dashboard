@@ -1,7 +1,7 @@
 const prisma=require('./db');
-const getAssets=async(_req,res)=>{
+const getAssets=async(req,res)=>{
  try{
-  const assets=await prisma.asset.findMany({include:{vulnerabilities:{include:{vulnerability:true}}},orderBy:{created_at:'desc'}});
+  const assets=await prisma.asset.findMany({where:{organization_id:req.user.orgId},include:{vulnerabilities:{where:{organization_id:req.user.orgId},include:{vulnerability:true}}},orderBy:{created_at:'desc'}});
   const data=assets.map(asset=>{
    const findings=asset.vulnerabilities;
    const open=findings.filter(v=>!['Resolved','Verified','Risk Accepted'].includes(v.status));
