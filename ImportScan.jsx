@@ -54,7 +54,7 @@ const ImportScan = () => {
           <h1 style={{ fontSize: '1.75rem' }}>Import Scan</h1>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
-          Upload vulnerability scan exports from Nessus, Nmap, Qualys, or OpenVAS for automated normalization.
+          Import Nessus-compatible XML or generic scanner CSV exports. Unsupported formats are rejected rather than converted into sample findings.
         </p>
       </div>
 
