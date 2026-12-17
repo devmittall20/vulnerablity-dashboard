@@ -1,16 +1,15 @@
 const prisma=require('./db');
-const {parseFile}=require('./parser.service');
+const {parseBuffer}=require('./parser.service');
 const {calculateRiskScore,getSeverityFromCVSS,generateTags}=require('./risk.service');
-const fs=require('node:fs/promises');
 const path=require('node:path');
 const uploadScan=async(req,res)=>{
  try{
-  if(!req.file)return res.status(400).json({message:'Choose a scan file to upload.'});
+  if(!req.file?.buffer)return res.status(400).json({message:'Choose a scan file to upload.'});
   const scannerName=String(req.body.scannerName||'').trim().slice(0,80),fileType=String(req.body.fileType||'').toLowerCase();
   if(!scannerName||!['xml','csv'].includes(fileType))return res.status(400).json({message:'A scanner name and supported file format are required.'});
   const ext=path.extname(req.file.originalname).toLowerCase();
   if((fileType==='csv'&&ext!=='.csv')||(fileType==='xml'&&!['.xml','.nessus'].includes(ext)))return res.status(400).json({message:'Selected format does not match the uploaded file extension.'});
-  const rows=await parseFile(req.file.path,fileType);
+  const rows=await parseBuffer(req.file.buffer,fileType);
   const result=await prisma.$transaction(async tx=>{
    const scan=await tx.scan.create({data:{scanner_name:scannerName,imported_by:req.user.id}});
    let created=0,refreshed=0;
@@ -29,7 +28,6 @@ const uploadScan=async(req,res)=>{
   });
   return res.status(201).json({message:'Scan imported successfully.',stats:result});
  }catch(error){console.error('Scan import failed:',error);const invalid=/No supported|malformed|Unsupported file|Selected format/.test(error.message||'');return res.status(invalid?422:500).json({message:invalid?error.message:'Unable to process the scan file.'});}
- finally{if(req.file?.path)await fs.unlink(req.file.path).catch(()=>{});}
 };
 const getScanHistory=async(req,res)=>{
  try{
