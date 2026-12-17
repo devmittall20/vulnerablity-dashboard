@@ -8,6 +8,8 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 
 - User registration and sign-in with role-aware access.
 - Import XML/Nessus and CSV vulnerability reports.
+- Asset inventory and recent scan-import history.
+- Explainable risk-priority view using CVSS, asset criticality, and exposure.
 - Asset and finding deduplication during imports.
 - Severity normalization and explainable risk scoring.
 - Remediation status, assignee, and due-date tracking.
