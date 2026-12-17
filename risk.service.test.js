@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {calculateRiskScore,getSeverityFromCVSS}=require('./risk.service');
 const {normalizeSeverity,parseBuffer}=require('./parser.service');
-const {isValidEmail}=require('./auth.controller');
+const {isValidEmail}=require('./email.validation');
 
 test('scanner severity labels are mapped without collapsing High into Critical',()=>{
  assert.equal(normalizeSeverity('high'),'High');
