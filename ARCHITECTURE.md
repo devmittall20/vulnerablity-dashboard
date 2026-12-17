@@ -3,7 +3,7 @@
 ## Runtime
 - React 18 + Vite provides the browser application.
 - Express 4 exposes JSON endpoints under `/api`.
-- Prisma Client 5 uses SQLite for local development.
+- Prisma Client 5 currently uses SQLite for local development and CI.
 - Vite proxies `/api` to the local Express process during development.
 
 ## Request flow
@@ -26,11 +26,18 @@
 - `db.js`: shared Prisma Client.
 - `app.js`: Express application composition, exported independently from the process listener so API integration tests can exercise the real middleware and routes.
 
-## Workspace and authorization boundary
+## Current workspace boundary
 
-The current data model is a **single shared workspace**, not multi-tenant. Authenticated users can view the shared asset, finding, dashboard, audit, user-directory, and report data. ADMIN / ANALYST roles are required for scanner imports; ordinary MEMBER accounts can still update remediation fields. This is appropriate only for a trusted team that intentionally shares one workspace. Do not deploy this as an organization-isolated SaaS service. Tenant isolation and object-level authorization are not implemented and must be designed and tested before multi-organization use.
+The checked-in application still uses **one shared workspace**. Authenticated users share asset, finding, dashboard, audit, user-directory, scan-history, and report data. ADMIN / ANALYST roles are required for scanner imports; MEMBER accounts can update remediation fields. This is not tenant isolation and must not be used to separate organizations or customers.
 
-## Data model
+## Accepted target: organization-based workspaces
+
+VulnTrack's target architecture is organization-based multi-tenancy. Organization membership will own the role and determine the active workspace. All customer-owned records and every API operation, aggregate, assignment, and export must be scoped to that organization on the server. The client must never choose an arbitrary organization ID as proof of access.
+
+See [TENANCY_DESIGN.md](TENANCY_DESIGN.md) for the accepted authorization model, data model, migration safeguards, and testable acceptance criteria. The design is accepted, but implementation is not yet enabled; the current shared-workspace warning remains in force.
+
+## Data model today
+
 Users import scans. Scans connect to asset-vulnerability records. Asset-vulnerability records link assets and normalized vulnerability definitions and retain remediation state, assignee, due date, and risk score. Remediation history records status changes.
 
 ## Design constraints
