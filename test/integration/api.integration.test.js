@@ -210,13 +210,6 @@ test('API integration: authentication, authorization boundary, and remediation a
       ...json('POST', { email: secondEmail, role: 'MEMBER' }, analystToken)
     });
     assert.equal(invitationResponse.status, 201);
-    const invitation = await invitationResponse.json();
-    assert.ok(invitation.token);
-    const accepted = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
-    assert.equal(accepted.status, 201);
-    const replayedInvitation = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
-    assert.equal(replayedInvitation.status, 400, 'an invitation cannot be accepted twice');
-
     const expiredInvitationResponse = await request('/api/workspaces/invitations', {
       ...json('POST', { email: secondEmail, role: 'MEMBER' }, analystToken)
     });
@@ -225,6 +218,13 @@ test('API integration: authentication, authorization boundary, and remediation a
     await prisma.organizationInvitation.update({ where: { token_hash: require('node:crypto').createHash('sha256').update(expiredInvitation.token).digest('hex') }, data: { expires_at: new Date(Date.now() - 1000) } });
     const expiredAcceptance = await request('/api/workspaces/invitations/accept', json('POST', { token: expiredInvitation.token }, secondLogin.token));
     assert.equal(expiredAcceptance.status, 400, 'expired invitations are rejected');
+
+    const invitation = await invitationResponse.json();
+    assert.ok(invitation.token);
+    const accepted = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
+    assert.equal(accepted.status, 201);
+    const replayedInvitation = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
+    assert.equal(replayedInvitation.status, 400, 'an invitation cannot be accepted twice');
 
     const joinedLoginResponse = await request('/api/auth/login', json('POST', {
       email: secondEmail,
