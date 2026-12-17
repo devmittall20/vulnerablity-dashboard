@@ -96,7 +96,7 @@ test('API integration: authentication, authorization boundary, and remediation a
     const importStats = (await importResponse.json()).stats;
     assert.equal(importStats.totalFound, 1);
     assert.equal(importStats.new, 1);
-    assert.ok(await prisma.asset.findUnique({ where: { ip_address: '192.0.2.45' } }));
+    assert.ok(await prisma.asset.findFirst({ where: { organization_id: registrationBody.user.organization.id, ip_address: '192.0.2.45' } }));
 
     const scanHistory = await request('/api/scans', { headers: authHeaders });
     assert.equal(scanHistory.status, 200);
@@ -140,6 +140,91 @@ test('API integration: authentication, authorization boundary, and remediation a
     const audit = await auditResponse.json();
     assert.equal(audit.length, 1);
     assert.equal(audit[0].finding_id, finding.id);
+
+
+    // A second tenant may use the same private asset identifier without seeing the first tenant's records.
+    const secondEmail = 'second-tenant@example.test';
+    const secondRegistration = await request('/api/auth/register', json('POST', {
+      name: 'Second Tenant User',
+      email: secondEmail,
+      password: 'Second-Tenant-Password-2026!'
+    }));
+    assert.equal(secondRegistration.status, 201);
+    const secondOrgId = (await secondRegistration.json()).user.organization.id;
+    const secondLoginResponse = await request('/api/auth/login', json('POST', {
+      email: secondEmail,
+      password: 'Second-Tenant-Password-2026!'
+    }));
+    assert.equal(secondLoginResponse.status, 200);
+    const secondLogin = await secondLoginResponse.json();
+    const secondHeaders = { authorization: `Bearer ${secondLogin.token}` };
+
+    const secondAsset = await prisma.asset.create({
+      data: { organization_id: secondOrgId, hostname: 'second-tenant-host', ip_address: '192.0.2.44' }
+    });
+    const secondScan = await prisma.scan.create({
+      data: { organization_id: secondOrgId, scanner_name: 'second-tenant-scan', imported_by: secondLogin.user.id }
+    });
+    const secondVulnerability = await prisma.vulnerability.create({
+      data: { organization_id: secondOrgId, title: 'Second tenant private finding', description: 'Private fixture', severity: 'Medium' }
+    });
+    const secondFinding = await prisma.assetVulnerability.create({
+      data: { organization_id: secondOrgId, asset_id: secondAsset.id, vulnerability_id: secondVulnerability.id, scan_id: secondScan.id, status: 'Open', risk_score: 4.2 }
+    });
+
+    const firstAssets = await (await request('/api/assets', { headers: authHeaders })).json();
+    assert.ok(firstAssets.some(item => item.hostname === 'integration-host'));
+    assert.ok(!firstAssets.some(item => item.hostname === 'second-tenant-host'));
+    const secondAssets = await (await request('/api/assets', { headers: secondHeaders })).json();
+    assert.deepEqual(secondAssets.map(item => item.hostname), ['second-tenant-host']);
+
+    const firstFindings = await (await request('/api/vulnerabilities', { headers: authHeaders })).json();
+    assert.ok(firstFindings.some(item => item.id === finding.id));
+    assert.ok(!firstFindings.some(item => item.id === secondFinding.id));
+    const secondFindings = await (await request('/api/vulnerabilities', { headers: secondHeaders })).json();
+    assert.deepEqual(secondFindings.map(item => item.id), [secondFinding.id]);
+
+    const crossTenantUpdate = await request(`/api/vulnerabilities/${secondFinding.id}`, json('PUT', { status: 'Resolved' }, analystToken));
+    assert.equal(crossTenantUpdate.status, 404, 'a tenant cannot mutate another tenant\'s finding');
+    const secondAudit = await (await request('/api/audit', { headers: secondHeaders })).json();
+    assert.deepEqual(secondAudit, []);
+    const secondDashboard = await (await request('/api/dashboard/stats', { headers: secondHeaders })).json();
+    assert.equal(secondDashboard.summary.total, 1);
+    const secondCsv = await (await request('/api/reports/download?type=csv', { headers: secondHeaders })).text();
+    assert.ok(secondCsv.includes('Second tenant private finding'));
+    assert.ok(!secondCsv.includes('=SUM(1,1)'));
+
+    // Invite an existing account, accept once, then switch only through a verified membership.
+    await prisma.organizationMembership.update({
+      where: { organization_id_user_id: { organization_id: organizationId, user_id: user.id } },
+      data: { role: 'OWNER' }
+    });
+    const invitationResponse = await request('/api/workspaces/invitations', {
+      ...json('POST', { email: secondEmail, role: 'MEMBER' }, analystToken)
+    });
+    assert.equal(invitationResponse.status, 201);
+    const invitation = await invitationResponse.json();
+    assert.ok(invitation.token);
+    const accepted = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
+    assert.equal(accepted.status, 201);
+
+    const joinedLoginResponse = await request('/api/auth/login', json('POST', {
+      email: secondEmail,
+      password: 'Second-Tenant-Password-2026!',
+      organizationId
+    }));
+    assert.equal(joinedLoginResponse.status, 200);
+    const joinedLogin = await joinedLoginResponse.json();
+    assert.equal(joinedLogin.user.role, 'MEMBER');
+    assert.equal(joinedLogin.user.organization.id, organizationId);
+
+    const switched = await request('/api/workspaces/switch', json('POST', { organizationId: secondOrgId }, joinedLogin.token));
+    assert.equal(switched.status, 200);
+    const switchedBody = await switched.json();
+    assert.equal(switchedBody.user.organization.id, secondOrgId);
+    assert.equal(switchedBody.user.role, 'OWNER');
+    const workspaces = await (await request('/api/workspaces', { headers: { authorization: `Bearer ${switchedBody.token}` } })).json();
+    assert.equal(workspaces.length, 2);
 
     const badToken = await request('/api/assets', { headers: { authorization: 'Bearer invalid-token' } });
     assert.equal(badToken.status, 401);
