@@ -1,44 +1,50 @@
 # Architecture
 
 ## Runtime
-- React 18 + Vite provides the browser application.
-- Express 4 exposes JSON endpoints under `/api`.
-- Prisma Client 5 currently uses SQLite for local development and CI.
-- Vite proxies `/api` to the local Express process during development.
 
-## Request flow
-1. Browser submits credentials to `POST /api/auth/login`.
-2. API verifies the password hash and issues a short-lived JWT.
-3. Browser keeps the token in application memory and sends it as a Bearer token.
-4. API middleware validates signature, issuer, audience, and expiry.
-5. Controllers use the shared Prisma client.
-6. Scan imports parse and normalize the uploaded report, then commit related database writes in one transaction.
+- React 18 + Vite browser application.
+- Express 4 API under `/api`.
+- Prisma Client 5 with SQLite for local development and CI.
+- Vite proxies `/api` to Express during development.
+
+## Authentication and organization context
+
+1. Signup creates a global user, a private organization, and an OWNER membership in one transaction.
+2. Login verifies the password and selects a membership (oldest by default, or a requested organization ID only if the user belongs to it).
+3. JWT contains user ID and active organization ID. The role claim is informational; authorization uses the membership loaded from the database.
+4. Every protected request verifies that the user still has an active membership in the token's organization. The middleware derives `req.user.orgId`, `req.user.role`, and `req.organization` from that database record.
+5. Workspace switching verifies membership before issuing a new scoped token.
+
+## Organization data model
+
+- `Organization` owns memberships and customer records.
+- `OrganizationMembership` stores one role per user per organization.
+- Roles are OWNER, ADMIN, ANALYST, and MEMBER.
+- `OrganizationInvitation` stores a SHA-256 token hash, invited email, permitted role, creator, expiry, and acceptance timestamp. The raw token is returned once and is not persisted.
+- Assets, scans, imported vulnerability metadata, findings, remediation history, and reports carry organization IDs.
+- Vulnerability definitions are tenant-owned because scanner-provided descriptions and titles may contain customer-specific context.
+
+## Tenant enforcement
+
+Controllers scope all customer-data reads, writes, dashboard aggregates, assignment checks, audit events, scan history, and PDF/CSV exports to the active organization. Assignee selection checks membership in the same organization. Cross-organization finding updates return not-found. Organization IDs supplied by clients are never used as proof of access.
+
+Tenant foreign keys remain nullable to support a staged backfill of existing SQLite data. New application writes set organization IDs. The backfill script creates a legacy shared workspace only when unassigned legacy records or users without memberships exist, assigns only users who have no membership, clones vulnerability metadata per organization, and verifies no customer-owned rows remain unassigned. A reviewed versioned migration must later make these fields non-null and add database-enforced composite uniqueness and relation-consistency constraints.
 
 ## Main modules
-- `auth.controller.js`: registration and login.
-- `auth.middleware.js`: JWT verification.
-- `scan.routes.js` / `scan.controller.js`: constrained file ingestion.
+
+- `auth.controller.js`: private workspace signup and membership-scoped login.
+- `auth.middleware.js`: JWT verification and database-backed membership resolution.
+- `workspaces.controller.js`: membership listing, switching, invitation creation/acceptance.
+- `scan.controller.js`: tenant-scoped scan ingestion and history.
 - `parser.service.js`: CSV and Nessus XML normalization.
-- `risk.service.js`: severity and risk calculations.
-- `vuln.controller.js`: remediation lifecycle.
-- `dashboard.controller.js`: aggregate metrics.
-- `report.controller.js`: PDF and CSV exports.
+- `risk.service.js`: severity and heuristic risk calculations.
+- `vuln.controller.js`: tenant-scoped remediation lifecycle.
+- `dashboard.controller.js`: tenant-scoped aggregates.
+- `report.controller.js`: tenant-scoped PDF and CSV exports.
+- `backfill-workspaces.js`: explicit legacy-data assignment and metadata cloning.
 - `db.js`: shared Prisma Client.
-- `app.js`: Express application composition, exported independently from the process listener so API integration tests can exercise the real middleware and routes.
+- `app.js`: Express composition, independent from the process listener for API integration tests.
 
-## Current workspace boundary
+## Security boundaries and limitations
 
-The checked-in application still uses **one shared workspace**. Authenticated users share asset, finding, dashboard, audit, user-directory, scan-history, and report data. ADMIN / ANALYST roles are required for scanner imports; MEMBER accounts can update remediation fields. This is not tenant isolation and must not be used to separate organizations or customers.
-
-## Accepted target: organization-based workspaces
-
-VulnTrack's target architecture is organization-based multi-tenancy. Organization membership will own the role and determine the active workspace. All customer-owned records and every API operation, aggregate, assignment, and export must be scoped to that organization on the server. The client must never choose an arbitrary organization ID as proof of access.
-
-See [TENANCY_DESIGN.md](TENANCY_DESIGN.md) for the accepted authorization model, data model, migration safeguards, and testable acceptance criteria. The design is accepted, but implementation is not yet enabled; the current shared-workspace warning remains in force.
-
-## Data model today
-
-Users import scans. Scans connect to asset-vulnerability records. Asset-vulnerability records link assets and normalized vulnerability definitions and retain remediation state, assignee, due date, and risk score. Remediation history records status changes.
-
-## Design constraints
-VulnTrack imports findings from supplied reports; it does not perform network scanning or exploit validation. Risk scores are prioritization aids, not a substitute for analyst judgment.
+VulnTrack imports reports supplied by authorized scanners; it does not perform network scanning or exploit validation. Risk scores are prioritization aids, not certified ratings. Remediation history is application-level and not tamper-proof. SQLite is for development/CI; production database selection, reviewed migrations, backups, and restore testing remain outstanding.
