@@ -28,7 +28,7 @@ VulnTrack is being developed as a serious open-source engineering project. The p
 
 ## Verified checks and known limitations
 
-The engineering pull-request branch now includes database-backed API integration tests. CI validates the Prisma schema, generates Prisma Client, runs unit tests, prepares a disposable SQLite database, runs the API integration suite, and builds the frontend. CodeQL runs separately. Always check the latest commit's workflow results before treating checks as passed. Browser-based end-to-end testing and production database validation remain outstanding. SQLite is currently the local-development / CI database, and the application imports authorized scanner reports rather than actively scanning networks.
+The engineering pull-request branch now includes database-backed API integration tests. CI validates the Prisma schema, generates Prisma Client, runs unit tests, prepares a disposable SQLite database, runs the API integration suite, and builds the frontend. CodeQL runs separately. Always check the latest commit's workflow results before treating checks as passed. Playwright browser tests now cover protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out. Broader cross-browser / mobile coverage and production database validation remain outstanding. SQLite is currently the local-development / CI database, and the application imports authorized scanner reports rather than actively scanning networks.
 
 ## Workspace boundary
 
@@ -68,6 +68,8 @@ The frontend proxies `/api` requests to the Express API on port 5000.
 - `npm run build` — production frontend build
 - `npm start` — API server
 - `npm test` — unit tests
+- `npm run test:integration` — database-backed API tests (enable with `RUN_DB_INTEGRATION=true` and a disposable database)
+- `npm run test:e2e` — Playwright browser tests (Chromium required)
 - `RUN_DB_INTEGRATION=true npm run test:integration` — database-backed API integration tests (use a disposable test database only)
 - `npm run db:validate` — validate Prisma schema
 - `npm run db:generate` — generate Prisma Client
@@ -101,7 +103,7 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 
 ## Quality checks
 
-`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI additionally pushes the Prisma schema to a disposable SQLite database and runs the API integration suite.
+`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI additionally pushes the Prisma schema to a disposable SQLite database, runs the API integration suite, installs Chromium, and runs Playwright browser tests.
 
 ## License
 
