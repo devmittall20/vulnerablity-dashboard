@@ -5,13 +5,14 @@ const os = require('node:os');
 const { uploadScan } = require('./scan.controller');
 const authMiddleware = require('./auth.middleware');
 const roleMiddleware = require('./role.middleware');
-const maxBytes = (Number(process.env.MAX_UPLOAD_MB) || 10) * 1024 * 1024;
+const configuredMb = Number(process.env.MAX_UPLOAD_MB) || 10;
+const maxBytes = Math.max(1, Math.min(configuredMb, 50)) * 1024 * 1024;
 const upload = multer({
   dest: path.join(os.tmpdir(), 'vulntrack-uploads'),
   limits: { fileSize: maxBytes, files: 1, fields: 5, parts: 6 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (!['.xml', '.nessus', '.csv'].includes(ext)) return cb(new Error('Only XML, Nessus, and CSV files are accepted.'));
+    if (!['.xml', '.nessus', '.csv'].includes(ext)) return cb(Object.assign(new Error('Only XML, Nessus, and CSV files are accepted.'), { status: 400 }));
     cb(null, true);
   }
 });
