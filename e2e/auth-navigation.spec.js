@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
 require('dotenv').config();
 const prisma = require('../db');
+const bcrypt = require('bcryptjs');
+const { randomUUID } = require('node:crypto');
 
 const password = 'Browser-Test-Password-2026!';
 const apiBase = 'http://127.0.0.1:5173';
@@ -17,16 +19,20 @@ async function signIn(page, email) {
 }
 
 async function registerAndLogin(page, name, email) {
-  await page.goto('/register');
-  await page.getByPlaceholder('John Doe').fill(name);
-  await page.getByPlaceholder('analyst@company.com').fill(email);
-  await page.getByPlaceholder('Min. 10 characters').fill(password);
-  const registrationResponse = page.waitForResponse(response =>
-    response.url().includes('/api/auth/register') && response.request().method() === 'POST'
-  );
-  await page.getByRole('button', { name: 'Create Account' }).click();
-  expect((await registrationResponse).status()).toBe(201);
-  await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 });
+  // Seed routine test identities directly so the E2E suite does not exhaust
+  // the real public-registration rate limit across three browser engines.
+  const password_hash = await bcrypt.hash(password, 12);
+  await prisma.$transaction(async tx => {
+    const user = await tx.user.create({
+      data: { name, email, password_hash, role: 'MEMBER' }
+    });
+    const organization = await tx.organization.create({
+      data: { name: `${name}'s Workspace`, slug: `e2e-${randomUUID()}` }
+    });
+    await tx.organizationMembership.create({
+      data: { user_id: user.id, organization_id: organization.id, role: 'OWNER' }
+    });
+  });
   return signIn(page, email);
 }
 
