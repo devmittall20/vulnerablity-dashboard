@@ -21,16 +21,17 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 - [x] Document architecture, threat model, security policy, and local setup.
 - [x] Add database-backed API integration tests for registration, role-gated imports, protected reads, remediation updates, audit history, and PDF/CSV exports.
 - [x] Add initial Playwright browser coverage for protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out.
-- [ ] Expand browser coverage to scan imports, remediation workflows, reports, mobile viewports, and cross-browser execution.
+- [x] Expand browser coverage to scan imports, remediation workflows, reports, mobile viewports, and cross-browser execution.
 - [ ] Add coverage reporting and publish a measured baseline; do not advertise an arbitrary coverage percentage.
 - [ ] Replace CI dependency installation with a reproducible lockfile-based install and verify clean-install behavior.
 
 ### 2. Data integrity and access boundaries
 
-- [x] Document the current single shared workspace boundary; organization isolation remains a prerequisite for any multi-tenant release.
-- [ ] If multi-tenant, add organization membership and enforce tenant scoping in every read, write, export, and audit query.
-- [ ] Add authorization regression tests for role boundaries and object-level access.
-- [ ] Add database constraints and migration tests for asset/finding identity and remediation history.
+- [x] Add organization membership, private workspace signup, verified workspace switching, and expiring single-use invitations.
+- [x] Enforce application-level tenant scoping for reads, writes, exports, aggregates, assignee lookup, and audit queries.
+- [x] Add database-backed cross-tenant API tests for same-IP assets, private findings, exports, assignments, invitation replay/expiry, and workspace switching.
+- [ ] Make tenant foreign keys non-null and add database-enforced composite uniqueness / cross-organization relation constraints through reviewed versioned migrations.
+- [ ] Add concurrency and migration rollback tests for asset/finding identity and remediation history.
 - [ ] Define retention, deletion, backup, and restore procedures for uploaded security data.
 
 ### 3. Reliable ingestion pipeline
@@ -69,7 +70,7 @@ This roadmap is aspirational. A milestone is complete only when its implementati
 
 The current pull-request branch now runs GitHub Actions CI with Prisma validation/client generation, Node unit tests, a disposable SQLite database push, database-backed API integration tests, and a Vite production build. CodeQL runs separately on the pull-request branch. Confirm the latest head's run results before describing them as passing.
 
-These checks do not prove that the application is production-ready. Initial Playwright browser tests cover protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out. Broader cross-browser/mobile workflows, production database validation, tenant isolation, and a full operational review remain outstanding.
+These checks do not prove that the application is production-ready. Playwright browser tests cover protected-route redirects, registration, login, membership roles, asset navigation, sign-out, scan imports, remediation, audit, reports, mobile viewport, and Chromium/Firefox/WebKit. Application-level tenant scoping and integration tests are implemented on the PR branch; non-null database constraints, reviewed production migrations, production database validation, and a full operational review remain outstanding.
 
 ## Contribution path
 
