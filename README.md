@@ -12,27 +12,34 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 - Explainable risk-priority view using CVSS, asset criticality, and exposure.
 - Asset and finding deduplication during imports.
 - Severity normalization and explainable risk scoring.
-- Remediation command center with configurable project target windows, overdue tracking, and deadline management.
+- Remediation command center with project target windows, overdue tracking, and deadline management.
 - Evidence timeline showing the actor, timestamp, asset, and status transition for remediation changes.
 - Remediation status, assignee, and due-date tracking.
 - Dashboard summaries and PDF/CSV exports.
-- API hardening, upload limits, and automated tests.
+- API hardening, upload limits, unit tests, database-backed API integration tests, and Playwright browser tests.
 
 ## Project direction and contribution
 
-VulnTrack is being developed as a serious open-source engineering project. The priority is correctness, secure data handling, explainable risk decisions, reproducible development, and useful integrations—not feature count or unsupported production-readiness claims.
+VulnTrack is being developed as a serious engineering project. The priority is correctness, secure data handling, explainable risk decisions, reproducible development, and useful integrations—not feature count or unsupported production-readiness claims.
 
-- [Engineering roadmap](ROADMAP.md) — milestones, acceptance priorities, and open-source collaboration path.
-- [Contributing guide](CONTRIBUTING.md) — focused changes, tests, and pull-request expectations.
-- [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Testing](TESTING.md) · [Security policy](SECURITY.md)
+- [Engineering roadmap](ROADMAP.md)
+- [Contributing guide](CONTRIBUTING.md)
+- [Architecture](ARCHITECTURE.md) · [Tenant design](TENANCY_DESIGN.md) · [Threat model](THREAT_MODEL.md) · [Testing](TESTING.md) · [Security policy](SECURITY.md)
 
-## Verified checks and known limitations
+## Verification and known limitations
 
-The engineering pull-request branch now includes database-backed API integration tests. CI validates the Prisma schema, generates Prisma Client, runs unit tests, prepares a disposable SQLite database, runs the API integration suite, and builds the frontend. CodeQL runs separately. Always check the latest commit's workflow results before treating checks as passed. Playwright browser tests now cover protected-route redirects, registration, login, MEMBER role display, asset navigation, and sign-out. Broader cross-browser / mobile coverage and production database validation remain outstanding. SQLite is currently the local-development / CI database, and the application imports authorized scanner reports rather than actively scanning networks.
+Latest verified PR head: `c78a8e69c4b2e49fe10ea0cb7a507d00d4287d7f`.
+- GitHub Actions CI passed, including dependency audit, Prisma validation/generation, unit tests, disposable SQLite schema setup, database-backed API integration tests, frontend build, and Playwright Chromium/Firefox/WebKit plus mobile viewport tests.
+- CodeQL completed successfully; the retained SARIF artifact for this head contained zero results. This is a point-in-time scan, not a guarantee of no vulnerabilities.
+- Check the latest branch workflow runs before relying on these results.
 
-## Workspace boundary
+**Not production-ready yet:** the app still has one shared workspace, not organization isolation. PostgreSQL deployment, reviewed versioned migrations, tenant enforcement, invitations, deployment operations, and a deliberate open-source license decision remain outstanding. The current schema uses SQLite for local development and CI.
 
-The current app is a **single shared workspace**. Authenticated accounts share asset, finding, dashboard, audit, user-directory, and report data. ADMIN / ANALYST roles are required for scanner imports, while MEMBER accounts can update remediation fields. This is not multi-tenant isolation and must not be used to separate organizations or customers.
+## Current workspace boundary
+
+The current app is a **single shared workspace**. Authenticated accounts share asset, finding, dashboard, audit, user-directory, scan-history, and report data. ADMIN / ANALYST roles are required for scanner imports; MEMBER accounts can update remediation fields. This is not multi-tenant isolation.
+
+The accepted target is organization-based workspaces. The target design is documented in [TENANCY_DESIGN.md](TENANCY_DESIGN.md), but it is not implemented or enabled yet. Do not use the current build to separate customers or organizations.
 
 ## Requirements
 
@@ -69,13 +76,12 @@ The frontend proxies `/api` requests to the Express API on port 5000.
 - `npm start` — API server
 - `npm test` — unit tests
 - `npm run test:integration` — database-backed API tests (enable with `RUN_DB_INTEGRATION=true` and a disposable database)
-- `npm run test:e2e` — Playwright browser tests (Chromium required)
-- `RUN_DB_INTEGRATION=true npm run test:integration` — database-backed API integration tests (use a disposable test database only)
+- `npm run test:e2e` — Playwright browser tests
 - `npm run db:validate` — validate Prisma schema
 - `npm run db:generate` — generate Prisma Client
 - `npm run db:push` — apply schema to a development database
 
-## Roles
+## Roles today
 
 - `MEMBER`: view findings and reports; manage permitted remediation fields.
 - `ANALYST`: member capabilities plus scan imports.
@@ -94,16 +100,16 @@ Nessus XML imports use report hosts and report items. Unsupported or empty files
 - Keep `.env` private and use a long, random JWT secret.
 - Run behind HTTPS in production.
 - Configure `CLIENT_ORIGIN` to exact trusted origins.
-- The checked-in Prisma schema currently targets SQLite for local development. Before a concurrent production deployment, migrate and test the Prisma provider against a managed database, then configure backups and least-privilege credentials.
+- The current SQLite schema is suitable for local development and CI only. Before production, select a managed database, use reviewed versioned migrations, configure backups, and test restoration.
 - Tokens are kept in application memory; a page refresh signs the user out.
 - Uploaded reports may contain sensitive infrastructure information. Restrict access and retention. Imports are parsed from bounded in-memory buffers; file uploads are size-limited and scan imports are rate-limited.
-- Asset, scan-history, audit, vulnerability, user-directory, dashboard, remediation-update, and report-export endpoints have per-client request limits. These in-process limits are a baseline; use a shared rate-limit store when deploying multiple API instances.
-- Email input validation avoids complex backtracking expressions. Remediation status and its history entry are written in the same database transaction, with the current status read inside that transaction.
-- Review `SECURITY.md` before deploying.
+- In-process rate limits are a baseline; use a shared rate-limit store when deploying multiple API instances.
+- Remediation status and its history entry are written in the same database transaction.
+- Review `SECURITY.md` and `THREAT_MODEL.md` before deploying.
 
 ## Quality checks
 
-`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI additionally pushes the Prisma schema to a disposable SQLite database, runs the API integration suite, installs Chromium, and runs Playwright browser tests.
+`npm test`, `npm run db:validate`, and `npm run build` are the minimum local checks. CI additionally prepares a disposable SQLite database, runs the API integration suite, installs Chromium/Firefox/WebKit, and runs browser tests.
 
 ## License
 
