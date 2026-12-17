@@ -102,7 +102,7 @@ const Register = () => {
               <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>Password</label>
               <div style={{ position: 'relative' }}>
                 <Lock size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input type="password" className="input-field" placeholder="Min. 8 characters" value={password}
+                <input type="password" minLength={10} maxLength={128} className="input-field" placeholder="Min. 10 characters" value={password}
                   onChange={(e) => setPassword(e.target.value)} required style={{ paddingLeft: '2.75rem', marginBottom: 0 }} />
               </div>
             </div>
