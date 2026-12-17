@@ -22,8 +22,8 @@ A defensive vulnerability-management dashboard for importing scanner exports, tr
 
 ## Quick start
 
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env` and set a unique `JWT_SECRET` (at least 32 characters).
+1. Copy `.env.example` to `.env` and set a unique `JWT_SECRET` (at least 32 characters).
+2. Install dependencies: `npm install`
 3. Generate Prisma Client: `npm run db:generate`
 4. Create/update the local database: `npm run db:push`
 5. Start frontend and API: `npm run dev`
