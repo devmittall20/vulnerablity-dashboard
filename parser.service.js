@@ -63,7 +63,7 @@ const parseXML = buffer => {
   if (!output.length) throw new Error('No supported vulnerability records were found in this XML file. No sample findings were added.');
   return output;
 };
-const normalizeHeader = header => header.trim().toLowerCase().replace(/[\\s-]+/g, '_').replace(/[^a-z0-9_]/g, '');
+const normalizeHeader = header => header.trim().toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '');
 const parseCSV = buffer => new Promise((resolve, reject) => {
   const results = [];
   Readable.from([buffer], { objectMode: false }).pipe(csv()).on('data', row => {
