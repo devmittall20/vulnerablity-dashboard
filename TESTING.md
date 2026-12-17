@@ -22,19 +22,32 @@ npm run build
 - Empty or unsupported remediation update payloads are rejected.
 - CSV and Nessus XML import parsing, including empty-report behavior.
 
+## Database-backed API integration tests
+
+CI creates a disposable SQLite database, pushes the Prisma schema, and runs:
+```sh
+RUN_DB_INTEGRATION=true npm run test:integration
+```
+
+The integration suite exercises the real Express app and Prisma client. It verifies:
+- Protected API routes reject anonymous and invalid-token requests.
+- Public registration ignores caller-supplied privileged roles and creates MEMBER accounts.
+- Login issues a token accepted by authenticated routes.
+- Invalid remediation states are rejected by the API.
+- A valid status transition persists both the finding update and its remediation-history record.
+- The authenticated audit endpoint returns the persisted event.
+
+The integration test uses synthetic data and clears its test database tables before execution. Never point this test at a production or shared database.
+
 ## Manual acceptance checks
 
-1. Register a new account and confirm its role is MEMBER.
-2. Attempt to submit a role field during registration; confirm it is ignored.
-3. Sign in with valid credentials; verify invalid credentials are rejected.
-4. Upload a valid Nessus XML and CSV export; confirm scan and finding counts.
-5. Upload an empty, malformed, oversized, or unsupported file; confirm it is rejected and no sample findings are created.
-6. Change a finding's status and verify a remediation-history record exists.
-7. Set, update, and clear a remediation deadline; verify date-only values persist without timezone shifts.
-8. Export PDF and CSV reports.
-9. Verify protected API routes reject missing, invalid, and expired tokens.
-10. Verify vulnerability read and update endpoints enforce their rate limits.
+1. Upload a valid Nessus XML and CSV export; confirm scan and finding counts.
+2. Upload an empty, malformed, oversized, or unsupported file; confirm it is rejected and no sample findings are created.
+3. Set, update, and clear a remediation deadline; verify date-only values persist without timezone shifts.
+4. Export PDF and CSV reports.
+5. Verify browser navigation, registration, login, logout, dashboard, remediation, and report-download flows in a real browser.
+6. Verify rate-limit responses for authentication, report import, and read/update endpoints.
 
 ## CI scope and limits
 
-CI runs Prisma validation, client generation, the Node test suite, and a Vite production build on pushes and pull requests. This is not a substitute for browser-based end-to-end tests or database-backed API integration tests; those remain planned work.
+CI runs Prisma validation, client generation, unit tests, database-backed API integration tests, and a Vite production build. Browser-based end-to-end tests and production deployment verification remain outstanding.
