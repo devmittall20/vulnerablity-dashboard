@@ -1,19 +1,11 @@
-const { PrismaClient } = require('@prisma/client');
-const p = new PrismaClient();
-
-async function promoteToAdmin() {
-  const users = await p.user.findMany();
-  console.log('Current users:', JSON.stringify(users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role })), null, 2));
-  
-  if (users.length > 0) {
-    const updated = await p.user.update({
-      where: { id: users[0].id },
-      data: { role: 'ADMIN' }
-    });
-    console.log('\n✅ Promoted to ADMIN:', updated.name, '(' + updated.email + ')');
-  }
-  
-  await p.$disconnect();
+require('dotenv').config();
+const prisma=require('./db');
+async function promoteAdmin(){
+ const email=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
+ if(!email)throw new Error('Set ADMIN_EMAIL to the exact existing account that should receive administrator access.');
+ const user=await prisma.user.findUnique({where:{email}});
+ if(!user)throw new Error('No account found for ADMIN_EMAIL. Create and verify the account first.');
+ const updated=await prisma.user.update({where:{id:user.id},data:{role:'ADMIN'}});
+ console.log(`Administrator role granted to account: ${updated.name} (${updated.id})`);
 }
-
-promoteToAdmin().catch(console.error);
+promoteAdmin().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>prisma.$disconnect());
