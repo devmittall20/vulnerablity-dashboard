@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('node:path');
 const os = require('node:os');
-const { uploadScan } = require('./scan.controller');
+const { uploadScan, getScanHistory } = require('./scan.controller');
 const authMiddleware = require('./auth.middleware');
 const roleMiddleware = require('./role.middleware');
 const configuredMb = Number(process.env.MAX_UPLOAD_MB) || 10;
@@ -17,5 +17,6 @@ const upload = multer({
   }
 });
 const router = express.Router();
+router.get('/', authMiddleware, getScanHistory);
 router.post('/import', authMiddleware, roleMiddleware(['ADMIN', 'ANALYST']), upload.single('file'), uploadScan);
 module.exports = router;
