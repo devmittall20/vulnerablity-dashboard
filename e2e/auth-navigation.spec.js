@@ -182,7 +182,7 @@ test('workspace owner can invite a teammate who accepts through the invitation p
   await inviteePage.goto(inviteUrl);
   await expect(inviteePage.getByRole('heading', { name: 'Join a workspace' })).toBeVisible();
   await inviteePage.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(inviteePage).toHaveURL(/\\/dashboard$/, { timeout: 10_000 });
+  await expect(inviteePage).toHaveURL(/\/dashboard$/, { timeout: 10_000 });
   await expect(inviteePage.locator('#workspace-switcher')).toBeVisible();
   await expect(inviteePage.getByText('MEMBER', { exact: true })).toBeVisible();
 });
