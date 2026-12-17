@@ -1,6 +1,6 @@
 import React, { useState, useContext, useRef } from 'react';
 import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 import { UploadCloud, FileCode2, Cpu } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -33,7 +33,7 @@ const ImportScan = () => {
     formData.append('scannerName', scannerName);
     formData.append('fileType', fileType);
     try {
-      const res = await axios.post('http://localhost:5000/api/scans/import', formData, {
+      const res = await axios.post('/api/scans/import', formData, {
         headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${token}` }
       });
       toast.success(res.data.message || 'Scan imported successfully!', { id: toastId });
