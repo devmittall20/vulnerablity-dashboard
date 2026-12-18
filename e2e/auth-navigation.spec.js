@@ -183,7 +183,14 @@ test('workspace owner can invite a teammate who accepts through the invitation p
   await expect(page.getByText('Workspace members (1)')).toBeVisible();
   await page.getByLabel('Email address').fill(inviteeEmail);
   await page.getByLabel('Workspace role').selectOption('MEMBER');
+  const invitationResponsePromise = page.waitForResponse(response =>
+    response.url().includes('/api/workspaces/invitations') && response.request().method() === 'POST'
+  );
   await page.getByRole('button', { name: 'Create invite' }).click();
+
+  const invitationResponse = await invitationResponsePromise;
+  const invitationBody = await invitationResponse.json();
+  expect(invitationResponse.status(), JSON.stringify(invitationBody)).toBe(201);
 
   const inviteLink = page.getByLabel('Invitation link');
   await expect(inviteLink).toBeVisible();
