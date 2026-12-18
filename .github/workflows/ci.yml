@@ -17,6 +17,8 @@ jobs:
       DATABASE_URL: "file:./ci.db"
       JWT_SECRET: "ci-only-secret-value-at-least-32-characters"
       CLIENT_ORIGIN: "http://127.0.0.1:5173"
+      # The cross-browser suite shares one API process and IP; keep production limits unchanged.
+      WORKSPACE_RATE_LIMIT_MAX: "500"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
