@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 import { FileText, DownloadCloud, FileSpreadsheet, BarChart2, Clock, Shield } from 'lucide-react';
 
 const ReportCard = ({ icon: Icon, iconColor, title, description, btnText, btnColor, onClick }) => (
@@ -31,7 +31,7 @@ const Reports = () => {
   const { token } = useContext(AuthContext);
 
   const downloadReport = (type, level) => {
-    const url = `http://localhost:5000/api/reports/download?type=${type}&level=${level}`;
+    const url = `/api/reports/download?type=${type}&level=${level}`;
     fetch(url, { headers: { Authorization: `Bearer ${token}` } })
       .then(res => { if (!res.ok) throw new Error('Failed'); return res.blob(); })
       .then(blob => {

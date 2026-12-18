@@ -1,57 +1,50 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState } from 'react';
 import axios from 'axios';
 
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
+const API = '/api';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
-  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(null);
+  const [loading] = useState(false);
 
-  useEffect(() => {
-    // Optionally fetch user profile with token if you want to validate it on load
-    if (token) {
-      // For now, we trust the token and user stored in localStorage
-      const storedUser = localStorage.getItem('user');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
-    }
-    setLoading(false);
-  }, [token]);
-
-  const login = async (email, password) => {
+  const login = async (email, password, organizationId) => {
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/login', { email, password });
-      const { token, user } = response.data;
-      setToken(token);
-      setUser(user);
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
-      return { success: true };
+      const response = await axios.post(`${API}/auth/login`, { email, password, ...(organizationId ? { organizationId } : {}) });
+      setToken(response.data.token);
+      setUser(response.data.user);
+      return { success: true, workspaces: response.data.workspaces || [] };
     } catch (error) {
-      return { success: false, message: error.response?.data?.message || 'Login failed' };
+      return { success: false, message: error.response?.data?.message || 'Login failed.' };
     }
   };
 
   const register = async (name, email, password) => {
     try {
-      await axios.post('http://localhost:5000/api/auth/register', { name, email, password });
+      await axios.post(`${API}/auth/register`, { name, email, password });
       return { success: true };
     } catch (error) {
-      return { success: false, message: error.response?.data?.message || 'Registration failed' };
+      return { success: false, message: error.response?.data?.message || 'Registration failed.' };
     }
   };
 
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const switchWorkspace = async organizationId => {
+    try {
+      const response = await axios.post(`${API}/workspaces/switch`, { organizationId }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setToken(response.data.token);
+      setUser(response.data.user);
+      return { success: true };
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || 'Unable to switch workspace.' };
+    }
   };
 
+  const logout = () => { setToken(null); setUser(null); };
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, switchWorkspace }}>
       {children}
     </AuthContext.Provider>
   );

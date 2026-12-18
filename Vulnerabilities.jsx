@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from './AuthContext';
 import { AlertTriangle, Tag, ChevronDown, ChevronUp, Shield, Calendar, User2, RefreshCw, Search, Filter, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -53,8 +53,8 @@ const Vulnerabilities = () => {
   const fetchVulns = async () => {
     try {
       const [vulnRes, userRes] = await Promise.all([
-        axios.get('http://localhost:5000/api/vulnerabilities', { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get('http://localhost:5000/api/users', { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get('/api/vulnerabilities', { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get('/api/users', { headers: { Authorization: `Bearer ${token}` } }),
       ]);
       setVulns(vulnRes.data);
       setUsers(userRes.data);
@@ -67,7 +67,7 @@ const Vulnerabilities = () => {
   const handleUpdate = async (id, field, value) => {
     setUpdating(id);
     try {
-      await axios.put(`http://localhost:5000/api/vulnerabilities/${id}`, { [field]: value }, {
+      await axios.put(`/api/vulnerabilities/${id}`, { [field]: value }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setVulns(vulns.map(v => v.id === id ? { ...v, [field]: value } : v));

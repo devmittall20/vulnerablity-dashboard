@@ -3,3 +3,11 @@ node_modules
 .env
 
 /generated/prisma
+
+# Runtime and build artifacts
+*.db
+*.db-journal
+uploads/
+dist/
+coverage/
+.DS_Store

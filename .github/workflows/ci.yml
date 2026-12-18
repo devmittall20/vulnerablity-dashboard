@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "file:./ci.db"
+      JWT_SECRET: "ci-only-secret-value-at-least-32-characters"
+      CLIENT_ORIGIN: "http://127.0.0.1:5173"
+      # The cross-browser suite shares one API process and IP; keep production limits unchanged.
+      WORKSPACE_RATE_LIMIT_MAX: "500"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - name: Summarize dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const report = require('./npm-audit.json'); for (const [name, item] of Object.entries(report.vulnerabilities || {})) console.log(JSON.stringify({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, advisories: item.via.map(v => typeof v === 'string' ? v : v.title) }));"
+      - name: Enforce dependency audit threshold
+        run: npm audit --audit-level=moderate
+      - name: Validate Prisma schema
+        run: npm run db:validate
+      - name: Check migration utility syntax
+        run: node --check backfill-workspaces.js
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Run unit tests
+        run: npm test
+      - name: Prepare isolated integration database
+        run: npm run db:push
+      - name: Run database-backed API integration tests
+        run: RUN_DB_INTEGRATION=true npm run test:integration
+      - name: Build frontend
+        run: npm run build
+      - name: Install Playwright browsers for cross-browser tests
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run browser end-to-end tests
+        run: npm run test:e2e
+      - name: Upload browser test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7

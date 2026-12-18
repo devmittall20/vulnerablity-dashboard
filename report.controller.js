@@ -1,14 +1,14 @@
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('./db');
 const PDFDocument = require('pdfkit');
 const { Parser } = require('json2csv');
 
-const prisma = new PrismaClient();
 
 const downloadReport = async (req, res) => {
   try {
     const { type, level } = req.query;
 
     const vulns = await prisma.assetVulnerability.findMany({
+      where: { organization_id: req.user.orgId },
       include: { vulnerability: true, asset: true },
       orderBy: { risk_score: 'desc' }
     });
@@ -27,8 +27,10 @@ const downloadReport = async (req, res) => {
         'Due Date': v.due_date ? v.due_date.toISOString().split('T')[0] : 'N/A',
         'Tags': v.vulnerability.tags || 'None'
       }));
+      const safeCell = value => typeof value === 'string' && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+      const safeData = data.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, safeCell(value)])));
       const json2csvParser = new Parser();
-      const csv = json2csvParser.parse(data);
+      const csv = json2csvParser.parse(safeData);
       res.header('Content-Type', 'text/csv');
       res.attachment(`Vulnerability_Report_${new Date().toISOString().split('T')[0]}.csv`);
       return res.send(csv);
