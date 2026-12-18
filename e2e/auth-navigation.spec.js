@@ -189,7 +189,13 @@ test('workspace owner can invite a teammate who accepts through the invitation p
   await page.getByRole('button', { name: 'Create invite' }).click();
 
   const invitationResponse = await invitationResponsePromise;
-  const invitationBody = await invitationResponse.json();
+  const invitationText = await invitationResponse.text();
+  let invitationBody;
+  try {
+    invitationBody = JSON.parse(invitationText);
+  } catch {
+    invitationBody = { message: invitationText };
+  }
   expect(invitationResponse.status(), JSON.stringify(invitationBody)).toBe(201);
 
   const inviteLink = page.getByLabel('Invitation link');
