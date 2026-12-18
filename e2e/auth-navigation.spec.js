@@ -8,6 +8,10 @@ const password = 'Browser-Test-Password-2026!';
 const apiBase = 'http://127.0.0.1:5173';
 
 async function signIn(page, email) {
+  // Each Playwright test gets a fresh browser context and starts at `/`.
+  // Navigate explicitly so the login form is mounted before locating its fields.
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await page.getByPlaceholder('analyst@company.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(password);
   const loginResponsePromise = page.waitForResponse(response =>
