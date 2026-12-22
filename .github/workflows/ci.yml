@@ -44,6 +44,8 @@ jobs:
         run: npm run db:push
       - name: Run database-backed API integration tests
         run: RUN_DB_INTEGRATION=true npm run test:integration
+      - name: Run read-only tenant migration preflight
+        run: npm run db:tenant-preflight
       - name: Build frontend
         run: npm run build
       - name: Install Playwright browsers for cross-browser tests
