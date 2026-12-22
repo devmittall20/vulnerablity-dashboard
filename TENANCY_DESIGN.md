@@ -55,7 +55,10 @@ VulnTrack does not perform active network scanning. The risk score remains a pro
 Run `npm run db:tenant-preflight` against the exact database snapshot being considered for migration. The command reads in batches and reports:
 
 - Unassigned tenant references across assets, scans, vulnerability metadata, findings, remediation history, and reports.
-- Findings whose asset, vulnerability metadata, or scan belongs to a different non-null organization.
-- Remediation-history rows whose finding belongs to a different non-null organization.
+- Findings whose asset, vulnerability metadata, or scan organization differs from the finding organization, including a null related organization ID when the finding itself is assigned.
+- Remediation-history rows whose finding organization differs from the history organization, including a null related organization ID when the history row is assigned.
+- Scan importers, finding assignees, remediation actors, report generators, and invitation creators who do not have a membership in the row's organization (optional, unassigned finding assignees are ignored).
 
-The command does not mutate data. It exits with status 2 when it detects unassigned tenant records or the checked cross-organization relationships. A zero result is only a necessary signal: it does not validate duplicate tenant-scoped identities, user membership ownership, backup integrity, restoreability, or production migration readiness. Those checks and a reviewed migration remain mandatory. Null related organization IDs are not counted as cross-organization mismatches; they remain visible in the unassigned-record counts for their own tables.
+The command does not mutate data. It exits with status 2 when it detects unassigned tenant records, checked cross-organization relationships, or missing memberships for the selected user-linked records. A null related organization ID is counted as a mismatch when its parent record already has an organization ID. A zero result is only a necessary signal: it does not validate duplicate tenant-scoped identities, complete user-membership ownership, backup integrity, restoreability, or production migration readiness. Those checks and a reviewed migration remain mandatory.
+
+The backfill command assigns unassigned vulnerability metadata to the legacy shared workspace along with the other unassigned customer records. It creates memberships for users with no memberships and for the explicitly selected legacy owner. It does not automatically grant the legacy workspace to users who already belong to other workspaces; the preflight's missing-membership counts must be reviewed and resolved deliberately before running the backfill.
