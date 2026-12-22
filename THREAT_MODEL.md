@@ -25,7 +25,7 @@
 | Forged or stale workspace claims | JWT signature/issuer/audience/expiry validation plus database membership lookup on every protected request |
 | Cross-tenant object access | Controllers scope reads, writes, aggregates, assignee checks, audit history, member directory, and exports to active organization |
 | Unauthorized workspace switching | Switch endpoint requires an existing membership; caller-supplied organization ID alone is not authorization |
-| Invitation theft or replay | High-entropy random token, SHA-256 hash at rest, seven-day expiry, exact email match, atomic single-use claim |
+| Invitation theft or replay | High-entropy random token, SHA-256 hash at rest, seven-day expiry, exact email match, atomic single-use claim, and owner/admin revocation before acceptance |
 | Invitation role escalation | Role allowlist; only OWNER can invite ADMIN; ADMIN can invite ANALYST/MEMBER |
 | Credential guessing | Authentication endpoint rate limit; bcrypt password hashing |
 | Oversized uploads | Multer file-size and part limits |
@@ -43,7 +43,7 @@ The schema retains nullable organization references temporarily to permit staged
 ## Residual risks
 
 - Browser-memory JWTs are lost on refresh; production cookie-based sessions would require CSRF controls.
-- Invitation tokens are returned once for trusted manual delivery; no email provider or invitation revocation UI is configured.
+- Invitation tokens are returned once for trusted manual delivery; no email provider is configured. Workspace owners/administrators can revoke pending invitations.
 - Nullable tenant references remain during staged migration; legacy backfill requires a verified backup and explicit owner selection.
 - Imported reports can contain sensitive infrastructure data; retention, backups, and access logging need deployment-specific policy.
 - The heuristic risk score is not CVSS, EPSS, or a certified risk model.
