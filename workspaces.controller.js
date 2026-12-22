@@ -66,7 +66,7 @@ const acceptInvitation = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, email: true } });
     const tokenHash = hashToken(token);
     const invitation = await prisma.organizationInvitation.findUnique({ where: { token_hash: tokenHash } });
-    if (!invitation || invitation.accepted_at || invitation.expires_at <= new Date() || invitation.email !== user.email) {
+    if (!invitation || invitation.accepted_at || invitation.expires_at <= new Date() || invitation.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
       return res.status(400).json({ message: 'Invitation is invalid, expired, already used, or addressed to another account.' });
     }
     await prisma.$transaction(async tx => {
