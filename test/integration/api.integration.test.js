@@ -207,6 +207,10 @@ test('API integration: authentication, authorization boundary, and remediation a
     });
     assert.equal(analystInviteDenied.status, 403);
 
+    await prisma.organizationMembership.update({
+      where: { organization_id_user_id: { organization_id: organizationId, user_id: user.id } },
+      data: { role: 'OWNER' }
+    });
     // Pending invitations can be listed and revoked only inside the active workspace.
     const thirdEmail = 'revoked-invite@example.test';
     const thirdRegistration = await request('/api/auth/register', json('POST', {
