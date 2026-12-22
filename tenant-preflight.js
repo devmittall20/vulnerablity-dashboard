@@ -21,7 +21,7 @@ async function countRelationMismatches(model, include, getRelatedOrganizations) 
     for (const row of rows) {
       if (!row.organization_id) continue;
       for (const relatedOrganizationId of getRelatedOrganizations(row)) {
-        if (relatedOrganizationId && relatedOrganizationId !== row.organization_id) count += 1;
+        if (relatedOrganizationId !== row.organization_id) count += 1;
       }
     }
     cursor = rows[rows.length - 1].id;
@@ -101,7 +101,8 @@ async function runTenantPreflight() {
     generatedAt: new Date().toISOString(),
     batchSize: BATCH_SIZE,
     unassignedTenantRecords: unassigned,
-    recordsWithoutMatchingUserMembership,\n    crossOrganizationRelations: {
+    recordsWithoutMatchingUserMembership,
+    crossOrganizationRelations: {
       findingsWithMismatchedAssetVulnerabilityOrScan: findingsWithCrossOrganizationRelations,
       historyWithMismatchedFinding: historyWithCrossOrganizationFindings
     },
@@ -109,7 +110,8 @@ async function runTenantPreflight() {
       basicTenantChecksPass:
         Object.values(unassigned).every(count => count === 0) &&
         findingsWithCrossOrganizationRelations === 0 &&
-        historyWithCrossOrganizationFindings === 0 &&\n        Object.values(recordsWithoutMatchingUserMembership).every(count => count === 0),
+        historyWithCrossOrganizationFindings === 0 &&
+        Object.values(recordsWithoutMatchingUserMembership).every(count => count === 0),
       note: 'A zero result is a necessary preflight signal, not approval to migrate. Review duplicate tenant-scoped identities, user memberships, backups, restore evidence, and the target database migration separately.'
     }
   };
