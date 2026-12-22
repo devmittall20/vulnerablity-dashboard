@@ -21,6 +21,7 @@ A defensive vulnerability-management dashboard for importing authorized scanner 
 The priority is correctness, secure data handling, explainable risk decisions, reproducible development, and useful integrations—not feature count or unsupported production-readiness claims.
 
 - [Engineering roadmap](ROADMAP.md)
+- [Production tenant migration plan](PRODUCTION_MIGRATION_PLAN.md) — review gates only; not an executable migration.
 - [Contributing guide](CONTRIBUTING.md)
 - [Architecture](ARCHITECTURE.md) · [Tenant design](TENANCY_DESIGN.md) · [Threat model](THREAT_MODEL.md) · [Testing](TESTING.md) · [Security policy](SECURITY.md) · [API reference](API_DOCUMENTATION.md)
 
