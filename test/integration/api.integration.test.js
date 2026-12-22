@@ -227,10 +227,17 @@ test('API integration: authentication, authorization boundary, and remediation a
 
     const invitation = await invitationResponse.json();
     assert.ok(invitation.token);
-    const accepted = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
-    assert.equal(accepted.status, 201);
+    // Two simultaneous claims must produce exactly one successful membership creation.
+    const concurrentAcceptances = await Promise.all([
+      request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token)),
+      request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token))
+    ]);
+    const acceptanceStatuses = concurrentAcceptances.map(response => response.status).sort((a, b) => a - b);
+    assert.deepEqual(acceptanceStatuses, [201, 409], 'concurrent invitation claims allow exactly one acceptance');
+    const accepted = concurrentAcceptances.find(response => response.status === 201);
+    assert.equal((await accepted.json()).organizationId, organizationId);
     const replayedInvitation = await request('/api/workspaces/invitations/accept', json('POST', { token: invitation.token }, secondLogin.token));
-    assert.equal(replayedInvitation.status, 400, 'an invitation cannot be accepted twice');
+    assert.equal(replayedInvitation.status, 400, 'an invitation cannot be accepted again after the winning claim');
 
     const joinedLoginResponse = await request('/api/auth/login', json('POST', {
       email: secondEmail,
