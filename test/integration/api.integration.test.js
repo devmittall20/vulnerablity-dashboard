@@ -207,6 +207,29 @@ test('API integration: authentication, authorization boundary, and remediation a
     });
     assert.equal(analystInviteDenied.status, 403);
 
+    // Pending invitations can be listed and revoked only inside the active workspace.
+    const thirdEmail = 'revoked-invite@example.test';
+    const thirdRegistration = await request('/api/auth/register', json('POST', {
+      name: 'Revoked Invite User',
+      email: thirdEmail,
+      password: 'Revoked-Invite-Password-2026!'
+    }));
+    assert.equal(thirdRegistration.status, 201);
+    const revocableResponse = await request('/api/workspaces/invitations', {
+      ...json('POST', { email: thirdEmail, role: 'MEMBER' }, analystToken)
+    });
+    assert.equal(revocableResponse.status, 201);
+    const revocable = await revocableResponse.json();
+    const pendingResponse = await request('/api/workspaces/invitations', { headers: authHeaders });
+    assert.equal(pendingResponse.status, 200);
+    assert.ok((await pendingResponse.json()).some(item => item.id === revocable.invitation.id));
+    const revokedResponse = await request(`/api/workspaces/invitations/${revocable.invitation.id}/revoke`, json('POST', {}, analystToken));
+    assert.equal(revokedResponse.status, 200);
+    const revokedAcceptance = await request('/api/workspaces/invitations/accept', json('POST', { token: revocable.token }, (await (await request('/api/auth/login', json('POST', { email: thirdEmail, password: 'Revoked-Invite-Password-2026!' }))).json()).token));
+    assert.equal(revokedAcceptance.status, 400, 'revoked invitations cannot be accepted');
+    const duplicateRevocation = await request(`/api/workspaces/invitations/${revocable.invitation.id}/revoke`, json('POST', {}, analystToken));
+    assert.equal(duplicateRevocation.status, 404, 'revocation is idempotently rejected after the invitation is no longer pending');
+
     // Invite an existing account, accept once, then switch only through a verified membership.
     await prisma.organizationMembership.update({
       where: { organization_id_user_id: { organization_id: organizationId, user_id: user.id } },
