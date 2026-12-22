@@ -24,13 +24,16 @@ async function backfillWorkspaces() {
     return;
   }
 
+  // Validate the explicitly selected owner before creating or mutating the legacy workspace.
+  // A typo must not leave an empty workspace behind when the backfill aborts.
+  const legacyOwner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } }) : null;
+  if (ownerEmail && !legacyOwner) throw new Error('LEGACY_OWNER_EMAIL must identify an existing account.');
+
   const organization = await prisma.organization.upsert({
     where: { slug: 'legacy-shared-workspace' },
     update: {},
     create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
   });
-  const legacyOwner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } }) : null;
-  if (ownerEmail && !legacyOwner) throw new Error('LEGACY_OWNER_EMAIL must identify an existing account.');
 
   await prisma.$transaction(async tx => {
     for (const user of usersWithoutMembership) {
