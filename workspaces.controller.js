@@ -20,6 +20,43 @@ const listWorkspaces = async (req, res) => {
   }
 };
 
+const listInvitations = async (req, res) => {
+  try {
+    if (!['OWNER', 'ADMIN'].includes(req.user.role)) return res.status(403).json({ message: 'Only workspace owners and administrators can view invitations.' });
+    const invitations = await prisma.organizationInvitation.findMany({
+      where: { organization_id: req.user.orgId, accepted_at: null, revoked_at: null, expires_at: { gt: new Date() } },
+      select: { id: true, email: true, role: true, expires_at: true, created_at: true },
+      orderBy: { created_at: 'desc' },
+      take: 100
+    });
+    return res.json(invitations);
+  } catch (error) {
+    console.error('Workspace invitation listing failed:', error);
+    return res.status(500).json({ message: 'Unable to fetch invitations.' });
+  }
+};
+
+const revokeInvitation = async (req, res) => {
+  try {
+    if (!['OWNER', 'ADMIN'].includes(req.user.role)) return res.status(403).json({ message: 'Only workspace owners and administrators can revoke invitations.' });
+    const result = await prisma.organizationInvitation.updateMany({
+      where: {
+        id: req.params.id,
+        organization_id: req.user.orgId,
+        accepted_at: null,
+        revoked_at: null,
+        expires_at: { gt: new Date() }
+      },
+      data: { revoked_at: new Date() }
+    });
+    if (result.count !== 1) return res.status(404).json({ message: 'Pending invitation not found.' });
+    return res.json({ message: 'Invitation revoked.' });
+  } catch (error) {
+    console.error('Workspace invitation revocation failed:', error);
+    return res.status(500).json({ message: 'Unable to revoke invitation.' });
+  }
+};
+
 const createInvitation = async (req, res) => {
   try {
     if (!['OWNER', 'ADMIN'].includes(req.user.role)) return res.status(403).json({ message: 'Only workspace owners and administrators can invite members.' });
@@ -66,12 +103,12 @@ const acceptInvitation = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, email: true } });
     const tokenHash = hashToken(token);
     const invitation = await prisma.organizationInvitation.findUnique({ where: { token_hash: tokenHash } });
-    if (!invitation || invitation.accepted_at || invitation.expires_at <= new Date() || invitation.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+    if (!invitation || invitation.accepted_at || invitation.revoked_at || invitation.expires_at <= new Date() || invitation.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
       return res.status(400).json({ message: 'Invitation is invalid, expired, already used, or addressed to another account.' });
     }
     await prisma.$transaction(async tx => {
       const claimed = await tx.organizationInvitation.updateMany({
-        where: { id: invitation.id, accepted_at: null, expires_at: { gt: new Date() } },
+        where: { id: invitation.id, accepted_at: null, revoked_at: null, expires_at: { gt: new Date() } },
         data: { accepted_at: new Date() }
       });
       if (claimed.count !== 1) throw new Error('INVITATION_ALREADY_CLAIMED');
@@ -111,4 +148,4 @@ const switchWorkspace = async (req, res) => {
   }
 };
 
-module.exports = { listWorkspaces, createInvitation, acceptInvitation, switchWorkspace };
+module.exports = { listWorkspaces, listInvitations, createInvitation, revokeInvitation, acceptInvitation, switchWorkspace };
