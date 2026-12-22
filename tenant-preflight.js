@@ -30,6 +30,38 @@ async function countRelationMismatches(model, include, getRelatedOrganizations) 
   return count;
 }
 
+
+async function countMissingOrganizationMemberships(model, relationName) {
+  let count = 0;
+  let cursor;
+  for (;;) {
+    const rows = await model.findMany({
+      select: {
+        id: true,
+        organization_id: true,
+        [relationName]: {
+          select: { memberships: { select: { organization_id: true } } }
+        }
+      },
+      orderBy: { id: 'asc' },
+      take: BATCH_SIZE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {})
+    });
+    if (!rows.length) break;
+    for (const row of rows) {
+      if (!row.organization_id) continue;
+      const relatedUser = row[relationName];
+      if (!relatedUser) continue;
+      if (!relatedUser.memberships.some(membership => membership.organization_id === row.organization_id)) {
+        count += 1;
+      }
+    }
+    cursor = rows[rows.length - 1].id;
+    if (rows.length < BATCH_SIZE) break;
+  }
+  return count;
+}
+
 async function runTenantPreflight() {
   const unassigned = {
     assets: await prisma.asset.count({ where: { organization_id: null } }),
@@ -56,12 +88,20 @@ async function runTenantPreflight() {
     row => [row.assetVuln.organization_id]
   );
 
+  const recordsWithoutMatchingUserMembership = {
+    scanImporters: await countMissingOrganizationMemberships(prisma.scan, 'user'),
+    findingAssignees: await countMissingOrganizationMemberships(prisma.assetVulnerability, 'user'),
+    remediationActors: await countMissingOrganizationMemberships(prisma.remediationHistory, 'user'),
+    reportGenerators: await countMissingOrganizationMemberships(prisma.report, 'user'),
+    invitationCreators: await countMissingOrganizationMemberships(prisma.organizationInvitation, 'creator')
+  };
+
   const report = {
     mode: 'read-only',
     generatedAt: new Date().toISOString(),
     batchSize: BATCH_SIZE,
     unassignedTenantRecords: unassigned,
-    crossOrganizationRelations: {
+    recordsWithoutMatchingUserMembership,\n    crossOrganizationRelations: {
       findingsWithMismatchedAssetVulnerabilityOrScan: findingsWithCrossOrganizationRelations,
       historyWithMismatchedFinding: historyWithCrossOrganizationFindings
     },
@@ -69,7 +109,7 @@ async function runTenantPreflight() {
       basicTenantChecksPass:
         Object.values(unassigned).every(count => count === 0) &&
         findingsWithCrossOrganizationRelations === 0 &&
-        historyWithCrossOrganizationFindings === 0,
+        historyWithCrossOrganizationFindings === 0 &&\n        Object.values(recordsWithoutMatchingUserMembership).every(count => count === 0),
       note: 'A zero result is a necessary preflight signal, not approval to migrate. Review duplicate tenant-scoped identities, user memberships, backups, restore evidence, and the target database migration separately.'
     }
   };
