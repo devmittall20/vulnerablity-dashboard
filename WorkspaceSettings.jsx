@@ -2,17 +2,40 @@ import React, { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { AuthContext } from './AuthContext';
-import { Users, UserPlus, Copy, ShieldCheck, Building2 } from 'lucide-react';
+import { Users, UserPlus, Copy, ShieldCheck, Building2, XCircle } from 'lucide-react';
 
 const WorkspaceSettings = () => {
   const { token, user } = useContext(AuthContext);
   const [members, setMembers] = useState([]);
+  const [pendingInvitations, setPendingInvitations] = useState([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('MEMBER');
   const [invitation, setInvitation] = useState(null);
   const [loading, setLoading] = useState(false);
   const canInvite = ['OWNER', 'ADMIN'].includes(user?.role);
   const inviteRoles = user?.role === 'OWNER' ? ['ADMIN', 'ANALYST', 'MEMBER'] : ['ANALYST', 'MEMBER'];
+
+  const loadInvitations = async () => {
+    if (!canInvite) return;
+    try {
+      const response = await axios.get('/api/workspaces/invitations', { headers: { Authorization: `Bearer ${token}` } });
+      setPendingInvitations(response.data);
+    } catch {
+      toast.error('Unable to load pending invitations.');
+    }
+  };
+
+  const revokeInvitation = async invitationId => {
+    try {
+      await axios.post(`/api/workspaces/invitations/${invitationId}/revoke`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setPendingInvitations(items => items.filter(item => item.id !== invitationId));
+      toast.success('Invitation revoked.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to revoke invitation.');
+    }
+  };
 
   const loadMembers = async () => {
     try {
@@ -23,7 +46,7 @@ const WorkspaceSettings = () => {
     }
   };
 
-  useEffect(() => { if (token) loadMembers(); }, [token]);
+  useEffect(() => { if (token) { loadMembers(); loadInvitations(); } }, [token, user?.role]);
 
   const createInvitation = async event => {
     event.preventDefault();
@@ -34,6 +57,7 @@ const WorkspaceSettings = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setInvitation(response.data);
+      await loadInvitations();
       setEmail('');
       toast.success('Invitation created. Share the link securely.');
     } catch (error) {
@@ -109,6 +133,27 @@ const WorkspaceSettings = () => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {canInvite && (
+        <div className="card" style={{ marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+            <ShieldCheck size={20} color="var(--primary)" />
+            <h2 style={{ fontSize: '1.1rem' }}>Pending invitations ({pendingInvitations.length})</h2>
+          </div>
+          {pendingInvitations.map(item => (
+            <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)' }}>
+              <div>
+                <strong>{item.email}</strong>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{item.role} · expires {new Date(item.expires_at).toLocaleString()}</p>
+              </div>
+              <button type="button" className="btn-secondary" onClick={() => revokeInvitation(item.id)} aria-label={`Revoke invitation for ${item.email}`}>
+                <XCircle size={16} /> Revoke
+              </button>
+            </div>
+          ))}
+          {!pendingInvitations.length && <p style={{ color: 'var(--text-muted)' }}>No pending invitations.</p>}
         </div>
       )}
 
