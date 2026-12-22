@@ -49,3 +49,13 @@ The database-backed API suite exercises two organizations using the same asset I
 ## Non-goals and limitations
 
 VulnTrack does not perform active network scanning. The risk score remains a project heuristic, audit history is application-level and not tamper-proof, and SQLite remains local-development/CI only. Implementing organization IDs in the schema is not by itself proof of production-grade isolation; the remaining database constraints and operational controls above are required.
+
+## Read-only migration preflight
+
+Run `npm run db:tenant-preflight` against the exact database snapshot being considered for migration. The command reads in batches and reports:
+
+- Unassigned tenant references across assets, scans, vulnerability metadata, findings, remediation history, and reports.
+- Findings whose asset, vulnerability metadata, or scan belongs to a different non-null organization.
+- Remediation-history rows whose finding belongs to a different non-null organization.
+
+The command does not mutate data. It exits with status 2 when it detects unassigned tenant records or the checked cross-organization relationships. A zero result is only a necessary signal: it does not validate duplicate tenant-scoped identities, user membership ownership, backup integrity, restoreability, or production migration readiness. Those checks and a reviewed migration remain mandatory. Null related organization IDs are not counted as cross-organization mismatches; they remain visible in the unassigned-record counts for their own tables.
