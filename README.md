@@ -26,7 +26,7 @@ The priority is correctness, secure data handling, explainable risk decisions, r
 
 ## Verification and known limitations
 
-Check the latest PR branch CI and CodeQL runs before relying on a verification claim. This feature is undergoing CI validation; tenant-isolation tests are included in the database-backed API suite.
+Check the latest PR branch CI and CodeQL runs before relying on a verification claim. The current engineering branch has passing CI and CodeQL workflows for its latest verified commit; these automated checks are not a security certification. Tenant-isolation tests are included in the database-backed API suite.
 
 **Not production-ready yet:** tenant foreign keys remain nullable for staged legacy backfill; a reviewed migration must make them mandatory and add database-enforced composite uniqueness and relation consistency. SQLite remains local-development/CI only. A production database, reviewed versioned migrations, backups/restore tests, operational deployment review, and an explicit open-source license decision remain outstanding.
 
