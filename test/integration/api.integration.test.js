@@ -173,6 +173,39 @@ test('API integration: authentication, authorization boundary, and remediation a
       data: { organization_id: secondOrgId, asset_id: secondAsset.id, vulnerability_id: secondVulnerability.id, scan_id: secondScan.id, status: 'Open', risk_score: 4.2 }
     });
 
+    // Database composite foreign keys must reject cross-organization relations,
+    // even when a caller bypasses the HTTP-layer tenant checks.
+    const expectForeignKeyRejection = async (operation, label) => {
+      await assert.rejects(operation, error => {
+        assert.equal(error.code, 'P2003', label);
+        return true;
+      }, label);
+    };
+    await expectForeignKeyRejection(
+      () => prisma.assetVulnerability.create({
+        data: { organization_id: organizationId, asset_id: secondAsset.id, vulnerability_id: vulnerability.id, scan_id: scan.id }
+      }),
+      'database rejects a finding linked to another organization asset'
+    );
+    await expectForeignKeyRejection(
+      () => prisma.assetVulnerability.create({
+        data: { organization_id: organizationId, asset_id: asset.id, vulnerability_id: secondVulnerability.id, scan_id: scan.id }
+      }),
+      'database rejects a finding linked to another organization vulnerability'
+    );
+    await expectForeignKeyRejection(
+      () => prisma.assetVulnerability.create({
+        data: { organization_id: organizationId, asset_id: asset.id, vulnerability_id: vulnerability.id, scan_id: secondScan.id }
+      }),
+      'database rejects a finding linked to another organization scan'
+    );
+    await expectForeignKeyRejection(
+      () => prisma.remediationHistory.create({
+        data: { organization_id: organizationId, asset_vuln_id: secondFinding.id, changed_by: user.id, old_status: 'Open', new_status: 'Resolved' }
+      }),
+      'database rejects remediation history linked to another organization finding'
+    );
+
     const firstAssets = await (await request('/api/assets', { headers: authHeaders })).json();
     assert.ok(firstAssets.some(item => item.hostname === 'integration-host'));
     assert.ok(!firstAssets.some(item => item.hostname === 'second-tenant-host'));
