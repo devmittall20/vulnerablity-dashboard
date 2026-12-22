@@ -75,7 +75,7 @@ async function runTenantPreflight() {
   };
 
   console.log(JSON.stringify(report, null, 2));
-  if (!report.interpretation.safeToApplyNotNullConstraints) process.exitCode = 2;
+  if (!report.interpretation.basicTenantChecksPass) process.exitCode = 2;
 }
 
 runTenantPreflight()
