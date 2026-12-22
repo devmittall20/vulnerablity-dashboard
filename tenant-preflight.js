@@ -62,6 +62,28 @@ async function countMissingOrganizationMemberships(model, relationName) {
   return count;
 }
 
+/**
+ * Count duplicate tenant-scoped identities without changing the database.
+ * Null organization IDs are deliberately included so legacy duplicate groups
+ * are visible before any backfill or constraint migration is attempted.
+ */
+async function inspectDuplicateGroups(model, fields) {
+  const groups = await model.groupBy({
+    by: fields,
+    _count: { _all: true }
+  });
+  const duplicates = groups.filter(group => group._count._all > 1);
+  return {
+    duplicateGroups: duplicates.length,
+    recordsInDuplicateGroups: duplicates.reduce((total, group) => total + group._count._all, 0),
+    excessRecords: duplicates.reduce((total, group) => total + group._count._all - 1, 0),
+    sample: duplicates.slice(0, 10).map(group => ({
+      identity: Object.fromEntries(fields.map(field => [field, group[field]])),
+      count: group._count._all
+    }))
+  };
+}
+
 async function runTenantPreflight() {
   const unassigned = {
     assets: await prisma.asset.count({ where: { organization_id: null } }),
