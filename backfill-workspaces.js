@@ -8,16 +8,17 @@ async function backfillWorkspaces() {
     throw new Error('Production backfill blocked. Review a backup/restore first, then explicitly set CONFIRM_LEGACY_WORKSPACE_BACKFILL=true for the approved maintenance window.');
   }
 
-  const [unassignedAssets, unassignedScans, unassignedFindings, unassignedHistory, unassignedReports, usersWithoutMembership] = await Promise.all([
+  const [unassignedAssets, unassignedScans, unassignedVulnerabilities, unassignedFindings, unassignedHistory, unassignedReports, usersWithoutMembership] = await Promise.all([
     prisma.asset.count({ where: { organization_id: null } }),
     prisma.scan.count({ where: { organization_id: null } }),
+    prisma.vulnerability.count({ where: { organization_id: null } }),
     prisma.assetVulnerability.count({ where: { organization_id: null } }),
     prisma.remediationHistory.count({ where: { organization_id: null } }),
     prisma.report.count({ where: { organization_id: null } }),
     prisma.user.findMany({ where: { memberships: { none: {} } }, select: { id: true, email: true, role: true } })
   ]);
 
-  const unassignedCount = unassignedAssets + unassignedScans + unassignedFindings + unassignedHistory + unassignedReports;
+  const unassignedCount = unassignedAssets + unassignedScans + unassignedVulnerabilities + unassignedFindings + unassignedHistory + unassignedReports;
   const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
   if (!unassignedCount && !usersWithoutMembership.length && !ownerEmail) {
     console.log('No legacy records or users require workspace backfill.');
@@ -50,6 +51,7 @@ async function backfillWorkspaces() {
 
     await tx.asset.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.scan.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
+    await tx.vulnerability.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.assetVulnerability.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.remediationHistory.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
     await tx.report.updateMany({ where: { organization_id: null }, data: { organization_id: organization.id } });
@@ -87,6 +89,7 @@ async function backfillWorkspaces() {
   const remaining = await Promise.all([
     prisma.asset.count({ where: { organization_id: null } }),
     prisma.scan.count({ where: { organization_id: null } }),
+    prisma.vulnerability.count({ where: { organization_id: null } }),
     prisma.assetVulnerability.count({ where: { organization_id: null } }),
     prisma.remediationHistory.count({ where: { organization_id: null } }),
     prisma.report.count({ where: { organization_id: null } })
