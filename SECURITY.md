@@ -16,7 +16,7 @@ The production-readiness branch includes the following application-level control
 
 - Registration creates a private workspace and OWNER membership transactionally; the account's legacy role field is not used for authorization.
 - Workspace roles are OWNER, ADMIN, ANALYST, and MEMBER. Protected requests reload membership from the database rather than trusting role claims in a JWT.
-- Invitation tokens are random, stored as SHA-256 hashes, expire, require an exact account-email match, and are claimed atomically.
+- Invitation tokens are random, stored as SHA-256 hashes, expire, require an exact account-email match, are claimed atomically, and can be revoked by workspace owners/administrators before acceptance.
 - Authenticated data access, report exports, remediation updates, and scan imports are scoped to the active workspace in application queries.
 - JWT signing requires a configured secret of at least 32 characters; tokens have issuer, audience, and expiry validation.
 - Authentication and sensitive routes are rate-limited.
@@ -30,7 +30,7 @@ The production-readiness branch includes the following application-level control
 - Tenant identifiers remain nullable on legacy-capable data models while the staged backfill is pending. Database-enforced tenant consistency, non-null constraints, and composite relation/uniqueness guarantees are not complete.
 - Application-level tenant filters and authorization tests do not by themselves prove database-level isolation.
 - SQLite is currently the configured database for local development and CI. A production database choice, reviewed versioned migrations, deployment configuration, backup/restore validation, and operational review are outstanding.
-- Invitation links are shared manually. Email delivery and invitation revocation UI are not configured.
+- Invitation links are shared manually; automated email delivery is not configured. Pending invitations can be revoked in the Workspace & Team UI.
 - Risk scores and remediation target windows are project heuristics, not certified risk ratings or compliance determinations.
 - Remediation history is application-level and is not tamper-proof.
 - The application imports scanner reports; it does not actively scan networks.
