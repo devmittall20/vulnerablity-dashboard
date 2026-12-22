@@ -88,6 +88,12 @@ async function runTenantPreflight() {
     row => [row.assetVuln.organization_id]
   );
 
+  const duplicateTenantScopedIdentities = {
+    assetsByOrganizationAndIp: await inspectDuplicateGroups(prisma.asset, ['organization_id', 'ip_address']),
+    vulnerabilitiesByOrganizationTitleAndCve: await inspectDuplicateGroups(prisma.vulnerability, ['organization_id', 'title', 'cve_id']),
+    findingsByOrganizationAssetAndVulnerability: await inspectDuplicateGroups(prisma.assetVulnerability, ['organization_id', 'asset_id', 'vulnerability_id'])
+  };
+
   const recordsWithoutMatchingUserMembership = {
     scanImporters: await countMissingOrganizationMemberships(prisma.scan, 'user'),
     findingAssignees: await countMissingOrganizationMemberships(prisma.assetVulnerability, 'user'),
@@ -111,8 +117,9 @@ async function runTenantPreflight() {
         Object.values(unassigned).every(count => count === 0) &&
         findingsWithCrossOrganizationRelations === 0 &&
         historyWithCrossOrganizationFindings === 0 &&
-        Object.values(recordsWithoutMatchingUserMembership).every(count => count === 0),
-      note: 'A zero result is a necessary preflight signal, not approval to migrate. Review duplicate tenant-scoped identities, user memberships, backups, restore evidence, and the target database migration separately.'
+        Object.values(recordsWithoutMatchingUserMembership).every(count => count === 0) &&
+        Object.values(duplicateTenantScopedIdentities).every(result => result.duplicateGroups === 0),
+      note: 'A zero result is a necessary preflight signal, not approval to migrate. Review complete user-membership ownership, backups, restore evidence, and the target database migration separately. Duplicate identity samples are limited to ten groups per identity type.'
     }
   };
 
