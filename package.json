@@ -19,7 +19,8 @@
     "demo:seed": "node demo-seed.js",
     "test:integration": "node --test test/integration/*.test.js",
     "test:e2e": "playwright test",
-    "db:backfill-workspaces": "node backfill-workspaces.js"
+    "db:backfill-workspaces": "node backfill-workspaces.js",
+    "db:tenant-preflight": "node tenant-preflight.js"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",
