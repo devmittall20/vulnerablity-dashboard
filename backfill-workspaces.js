@@ -30,10 +30,11 @@ async function backfillWorkspaces() {
   const legacyOwner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } }) : null;
   if (ownerEmail && !legacyOwner) throw new Error('LEGACY_OWNER_EMAIL must identify an existing account.');
 
+  let organization;
   await prisma.$transaction(async tx => {
     // Keep workspace creation in the same transaction as membership and record updates.
     // A failed backfill must not leave an empty legacy workspace behind.
-    const organization = await tx.organization.upsert({
+    organization = await tx.organization.upsert({
       where: { slug: 'legacy-shared-workspace' },
       update: {},
       create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
@@ -87,7 +88,6 @@ async function backfillWorkspaces() {
       await tx.assetVulnerability.update({ where: { id: finding.id }, data: { vulnerability_id: scopedId } });
     }
 
-    return organization;
   });
 
   const remaining = await Promise.all([
