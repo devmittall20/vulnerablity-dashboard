@@ -30,6 +30,8 @@ VulnTrack uses organization-based workspaces. A user may belong to multiple orga
 
 ## Remaining production-hardening work
 
+See [Production tenant migration plan](PRODUCTION_MIGRATION_PLAN.md) for the required ownership, database-integrity, cutover, rollback, and acceptance review gates. It is a planning document, not an executable migration.
+
 The organization foreign keys are nullable temporarily so existing SQLite databases can be upgraded and backfilled in stages. New application writes set organization IDs; protected queries filter by the active organization and therefore ignore unassigned records.
 
 Before production:
