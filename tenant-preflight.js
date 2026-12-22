@@ -66,7 +66,7 @@ async function runTenantPreflight() {
       historyWithMismatchedFinding: historyWithCrossOrganizationFindings
     },
     interpretation: {
-      safeToApplyNotNullConstraints:
+      basicTenantChecksPass:
         Object.values(unassigned).every(count => count === 0) &&
         findingsWithCrossOrganizationRelations === 0 &&
         historyWithCrossOrganizationFindings === 0,
