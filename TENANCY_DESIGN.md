@@ -35,7 +35,7 @@ The organization foreign keys are nullable temporarily so existing SQLite databa
 Before production:
 1. Back up the database and verify restore.
 2. Apply a reviewed, versioned migration that backfills all customer records and makes organization references non-null.
-3. Add database-enforced composite uniqueness for asset IP and asset/finding identity within each organization.
+3. Review the duplicate-identity report from tenant preflight, resolve every duplicate group deliberately, then add database-enforced composite uniqueness for asset IP, vulnerability identity, and asset/finding identity within each organization.
 4. Add composite relation constraints or equivalent transactional validation to ensure a finding's asset, scan, and assignee all belong to the same organization.
 5. Add invitation expiry, replay, cross-tenant read/write/export, role-escalation, and concurrency tests; run the full CI matrix.
 6. Select a supported production database, versioned migration path, backup/restore policy, and deployment runbook. Do not use `prisma db push` in production.
@@ -58,7 +58,8 @@ Run `npm run db:tenant-preflight` against the exact database snapshot being cons
 - Findings whose asset, vulnerability metadata, or scan organization differs from the finding organization, including a null related organization ID when the finding itself is assigned.
 - Remediation-history rows whose finding organization differs from the history organization, including a null related organization ID when the history row is assigned.
 - Scan importers, finding assignees, remediation actors, report generators, and invitation creators who do not have a membership in the row's organization (optional, unassigned finding assignees are ignored).
+- Duplicate tenant-scoped identity groups and excess rows for assets grouped by `(organization_id, ip_address)`, vulnerabilities grouped by `(organization_id, title, cve_id)`, and findings grouped by `(organization_id, asset_id, vulnerability_id)`. The report includes up to ten sample groups per identity type; null organization IDs are included so legacy duplicates are visible.
 
-The command does not mutate data. It exits with status 2 when it detects unassigned tenant records, checked cross-organization relationships, or missing memberships for the selected user-linked records. A null related organization ID is counted as a mismatch when its parent record already has an organization ID. A zero result is only a necessary signal: it does not validate duplicate tenant-scoped identities, complete user-membership ownership, backup integrity, restoreability, or production migration readiness. Those checks and a reviewed migration remain mandatory.
+The command does not mutate data. It exits with status 2 when it detects unassigned tenant records, checked cross-organization relationships, or missing memberships for the selected user-linked records. A null related organization ID is counted as a mismatch when its parent record already has an organization ID. A zero result is only a necessary signal: it does not validate complete user-membership ownership, backup integrity, restoreability, or production migration readiness. Those checks and a reviewed migration remain mandatory.
 
 The backfill command assigns unassigned vulnerability metadata to the legacy shared workspace along with the other unassigned customer records. It creates memberships for users with no memberships and for the explicitly selected legacy owner. It does not automatically grant the legacy workspace to users who already belong to other workspaces; the preflight's missing-membership counts must be reviewed and resolved deliberately before running the backfill.
