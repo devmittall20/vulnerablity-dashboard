@@ -122,9 +122,9 @@ model AssetVulnerability {
   risk_score       Float    @default(0.0)
 
   organization Organization? @relation(fields: [organization_id], references: [id])
-  asset         Asset         @relation(fields: [asset_id, organization_id], references: [id, organization_id])
-  vulnerability Vulnerability @relation(fields: [vulnerability_id, organization_id], references: [id, organization_id])
-  scan          Scan          @relation(fields: [scan_id, organization_id], references: [id, organization_id])
+  asset         Asset?         @relation(fields: [asset_id, organization_id], references: [id, organization_id])
+  vulnerability Vulnerability? @relation(fields: [vulnerability_id, organization_id], references: [id, organization_id])
+  scan          Scan?          @relation(fields: [scan_id, organization_id], references: [id, organization_id])
   user          User?         @relation(fields: [assigned_to], references: [id])
   history       RemediationHistory[]
 
@@ -145,7 +145,7 @@ model RemediationHistory {
   created_at      DateTime @default(now())
 
   organization Organization?    @relation(fields: [organization_id], references: [id])
-  assetVuln    AssetVulnerability @relation(fields: [asset_vuln_id, organization_id], references: [id, organization_id])
+  assetVuln    AssetVulnerability? @relation(fields: [asset_vuln_id, organization_id], references: [id, organization_id])
   user         User               @relation(fields: [changed_by], references: [id])
 
   @@index([organization_id, created_at])
