@@ -11,10 +11,12 @@ All endpoints are prefixed with `/api`. Protected endpoints require `Authorizati
 | POST | `/auth/login` | Public, rate-limited | Issue a workspace-scoped token; optional `organizationId` selects a verified membership |
 | GET | `/workspaces` | Authenticated | List only the caller's memberships |
 | POST | `/workspaces/switch` | Authenticated | Issue a new token after verifying membership in the selected workspace |
+| GET | `/workspaces/invitations` | OWNER / ADMIN | List up to 100 unexpired pending invitations in the active workspace |
 | POST | `/workspaces/invitations` | OWNER / ADMIN | Create a single-use invitation expiring after seven days |
+| POST | `/workspaces/invitations/:id/revoke` | OWNER / ADMIN | Revoke an unaccepted invitation in the active workspace |
 | POST | `/workspaces/invitations/accept` | Authenticated | Accept an invitation addressed to the signed-in account |
 
-The Workspace & Team page creates and displays a one-time invitation link; the recipient signs in or registers, then accepts it on the protected invitation page. Invitation creation returns the raw token once so the inviter can share it through a trusted channel. No email delivery provider is configured. Only OWNER can invite ADMIN; OWNER and ADMIN can invite ANALYST or MEMBER. Invitation acceptance requires the authenticated account email to match the invitation. Tokens are stored as SHA-256 hashes, expire, and are claimed atomically.
+The Workspace & Team page creates and displays a one-time invitation link; the recipient signs in or registers, then accepts it on the protected invitation page. Invitation creation returns the raw token once so the inviter can share it through a trusted channel. Owners and administrators can list pending invitations and revoke an unaccepted invitation; revoked tokens cannot be accepted. No email delivery provider is configured. Only OWNER can invite ADMIN; OWNER and ADMIN can invite ANALYST or MEMBER. Invitation acceptance requires the authenticated account email to match the invitation. Tokens are stored as SHA-256 hashes, expire, and are claimed atomically.
 
 ## Tenant-scoped application endpoints
 
