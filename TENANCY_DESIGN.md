@@ -18,7 +18,7 @@ VulnTrack uses organization-based workspaces. A user may belong to multiple orga
 - Cross-workspace finding updates return not-found.
 - The sidebar exposes a workspace selector when the user has multiple memberships, and the Workspace & Team page lets owners/admins create invitation links and lets users view workspace members.
 - The protected invitation acceptance page preserves its destination through login and registration, accepts the invitation, and switches into the newly joined workspace.
-- The legacy backfill command assigns old shared records to a clearly named legacy workspace, adds memberships only for users who have none (plus an explicitly selected legacy owner), clones imported vulnerability metadata per workspace, and verifies that customer-owned rows are assigned.
+- The legacy backfill command is deliberately fail-closed: it assigns unowned records only to the explicitly approved legacy workspace, adds at most the explicitly selected legacy owner, and refuses to proceed while any other user without a membership remains unmapped. It does not yet implement a per-user/per-record ownership-mapping input; that reviewed mapping is still required before a multi-user legacy migration can be safely completed. It clones imported vulnerability metadata per workspace and verifies that customer-owned rows are assigned.
 
 ## Data model
 
