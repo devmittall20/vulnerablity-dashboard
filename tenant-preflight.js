@@ -31,7 +31,7 @@ async function countRelationMismatches(model, include, getRelatedOrganizations) 
 }
 
 
-async function countMissingOrganizationMemberships(model, relationName) {
+async function countMissingOrganizationMemberships(model, relationName, required = true) {
   let count = 0;
   let cursor;
   for (;;) {
@@ -51,7 +51,11 @@ async function countMissingOrganizationMemberships(model, relationName) {
     for (const row of rows) {
       if (!row.organization_id) continue;
       const relatedUser = row[relationName];
-      if (!relatedUser) continue;
+      // Missing required actors are integrity failures. A null optional assignee is valid.
+      if (!relatedUser) {
+        if (required) count += 1;
+        continue;
+      }
       if (!relatedUser.memberships.some(membership => membership.organization_id === row.organization_id)) {
         count += 1;
       }
@@ -80,13 +84,13 @@ async function runTenantPreflight() {
       vulnerability: { select: { organization_id: true } },
       scan: { select: { organization_id: true } }
     },
-    row => [row.asset.organization_id, row.vulnerability.organization_id, row.scan.organization_id]
+    row => [row.asset?.organization_id ?? null, row.vulnerability?.organization_id ?? null, row.scan?.organization_id ?? null]
   );
 
   const historyWithCrossOrganizationFindings = await countRelationMismatches(
     prisma.remediationHistory,
     { assetVuln: { select: { organization_id: true } } },
-    row => [row.assetVuln.organization_id]
+    row => [row.assetVuln?.organization_id ?? null]
   );
 
   const duplicateTenantScopedIdentities = {
@@ -97,7 +101,7 @@ async function runTenantPreflight() {
 
   const recordsWithoutMatchingUserMembership = {
     scanImporters: await countMissingOrganizationMemberships(prisma.scan, 'user'),
-    findingAssignees: await countMissingOrganizationMemberships(prisma.assetVulnerability, 'user'),
+    findingAssignees: await countMissingOrganizationMemberships(prisma.assetVulnerability, 'user', false),
     remediationActors: await countMissingOrganizationMemberships(prisma.remediationHistory, 'user'),
     reportGenerators: await countMissingOrganizationMemberships(prisma.report, 'user'),
     invitationCreators: await countMissingOrganizationMemberships(prisma.organizationInvitation, 'creator')
