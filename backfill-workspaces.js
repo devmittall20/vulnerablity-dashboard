@@ -19,6 +19,11 @@ async function backfillWorkspaces() {
   const unassignedCount = unassignedAssets + unassignedScans + unassignedVulnerabilities + unassignedFindings + unassignedHistory + unassignedReports;
   const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
 
+  if (!unassignedCount && !usersWithoutMembership.length) {
+    console.log('No legacy records or users require workspace backfill.');
+    return;
+  }
+
   // Never infer membership or role from a legacy global role. A single explicitly
   // selected owner may be added; every other unassigned user needs a separately
   // reviewed ownership mapping before this script is allowed to mutate anything.
@@ -28,11 +33,6 @@ async function backfillWorkspaces() {
   const unmappedUsers = usersWithoutMembership.filter(user => user.email.toLowerCase() !== ownerEmail);
   if (unmappedUsers.length) {
     throw new Error(`Backfill blocked: ${unmappedUsers.length} user(s) have no organization membership. Resolve each user with an explicit, reviewed ownership mapping; this script will not grant them access automatically.`);
-  }
-
-  if (!unassignedCount && !usersWithoutMembership.length && !ownerEmail) {
-    console.log('No legacy records or users require workspace backfill.');
-    return;
   }
 
   // Validate the explicitly selected owner before creating or mutating the legacy workspace.
@@ -53,7 +53,8 @@ async function backfillWorkspaces() {
     if (legacyOwner) {
       await tx.organizationMembership.upsert({
         where: { organization_id_user_id: { organization_id: organization.id, user_id: legacyOwner.id } },
-        update: { role: 'OWNER' },
+        // Preserve an existing membership role on reruns; never silently elevate it.
+        update: {},
         create: { organization_id: organization.id, user_id: legacyOwner.id, role: 'OWNER' }
       });
     }
