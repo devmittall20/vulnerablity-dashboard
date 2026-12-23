@@ -1,8 +1,6 @@
 require('dotenv').config();
 const prisma = require('./db');
 
-const roleForLegacyUser = role => ['ADMIN', 'ANALYST'].includes(role) ? role : 'MEMBER';
-
 async function backfillWorkspaces() {
   if (process.env.NODE_ENV === 'production' && process.env.CONFIRM_LEGACY_WORKSPACE_BACKFILL !== 'true') {
     throw new Error('Production backfill blocked. Review a backup/restore first, then explicitly set CONFIRM_LEGACY_WORKSPACE_BACKFILL=true for the approved maintenance window.');
@@ -20,6 +18,18 @@ async function backfillWorkspaces() {
 
   const unassignedCount = unassignedAssets + unassignedScans + unassignedVulnerabilities + unassignedFindings + unassignedHistory + unassignedReports;
   const ownerEmail = String(process.env.LEGACY_OWNER_EMAIL || '').trim().toLowerCase();
+
+  // Never infer membership or role from a legacy global role. A single explicitly
+  // selected owner may be added; every other unassigned user needs a separately
+  // reviewed ownership mapping before this script is allowed to mutate anything.
+  if ((unassignedCount > 0 || usersWithoutMembership.length > 0) && !ownerEmail) {
+    throw new Error('Backfill blocked: set LEGACY_OWNER_EMAIL to an explicitly approved existing workspace owner before assigning legacy records.');
+  }
+  const unmappedUsers = usersWithoutMembership.filter(user => user.email.toLowerCase() !== ownerEmail);
+  if (unmappedUsers.length) {
+    throw new Error(`Backfill blocked: ${unmappedUsers.length} user(s) have no organization membership. Resolve each user with an explicit, reviewed ownership mapping; this script will not grant them access automatically.`);
+  }
+
   if (!unassignedCount && !usersWithoutMembership.length && !ownerEmail) {
     console.log('No legacy records or users require workspace backfill.');
     return;
@@ -40,10 +50,6 @@ async function backfillWorkspaces() {
       create: { name: 'Legacy Shared Workspace (Migrated)', slug: 'legacy-shared-workspace' }
     });
 
-    for (const user of usersWithoutMembership) {
-      const role = user.email === ownerEmail ? 'OWNER' : roleForLegacyUser(user.role);
-      await tx.organizationMembership.create({ data: { organization_id: organization.id, user_id: user.id, role } });
-    }
     if (legacyOwner) {
       await tx.organizationMembership.upsert({
         where: { organization_id_user_id: { organization_id: organization.id, user_id: legacyOwner.id } },
@@ -103,7 +109,7 @@ async function backfillWorkspaces() {
   console.log(JSON.stringify({
     workspaceId: organization.id,
     workspace: organization.name,
-    legacyMembershipsCreated: usersWithoutMembership.length,
+    legacyMembershipsCreated: legacyOwner ? 1 : 0,
     legacyRecordsAssigned: unassignedCount,
     explicitOwnerConfigured: Boolean(ownerEmail),
     unassignedRecords: 0
