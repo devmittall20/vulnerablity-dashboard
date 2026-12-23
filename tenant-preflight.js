@@ -132,9 +132,13 @@ async function runTenantPreflight() {
   if (!report.interpretation.basicTenantChecksPass) process.exitCode = 2;
 }
 
-runTenantPreflight()
-  .catch(error => {
-    console.error('Tenant migration preflight failed:', error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+if (require.main === module) {
+  runTenantPreflight()
+    .catch(error => {
+      console.error('Tenant migration preflight failed:', error);
+      process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());
+}
+
+module.exports = { countRelationMismatches, countMissingOrganizationMemberships };
