@@ -111,7 +111,8 @@ CI and CodeQL success are useful evidence, but do not replace these migration an
 As of this plan's creation:
 
 - The application schema still uses SQLite and nullable tenant references for staged legacy backfill.
-- The repository's automated CI and CodeQL checks have passed for the currently verified PR head; check the exact SHA before relying on that result.
+- CI and CodeQL results must be checked against the exact PR head SHA; a previous commit's green checks do not validate a later documentation or code commit.
+- The current `backfill-workspaces.js` does not consume a complete per-user/per-record ownership mapping. It assigns all unassigned tenant records to one `legacy-shared-workspace` and grants membership only to the explicitly selected legacy owner. This is not sufficient evidence for a multi-user/multi-tenant legacy database; do not run it on production until the data owner has approved that assignment or a mapping-aware migration has been implemented and reviewed.
 - A production database provider and production migration artifact have not been selected or approved.
 - Legacy ownership decisions, backup/restore evidence, and production operational sign-off remain outstanding.
 
