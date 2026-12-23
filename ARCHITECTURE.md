@@ -28,7 +28,7 @@
 
 Controllers scope all customer-data reads, writes, dashboard aggregates, assignment checks, audit events, scan history, and PDF/CSV exports to the active organization. Assignee selection checks membership in the same organization. Cross-organization finding updates return not-found. Organization IDs supplied by clients are never used as proof of access.
 
-Tenant foreign keys remain nullable to support a staged backfill of existing SQLite data. New application writes set organization IDs. The backfill script creates a legacy shared workspace only when unassigned legacy records or users without memberships exist, assigns only users who have no membership, clones vulnerability metadata per organization, and verifies no customer-owned rows remain unassigned. A reviewed versioned migration must later make these fields non-null and add database-enforced composite uniqueness and relation-consistency constraints.
+Tenant foreign keys remain nullable to support a staged backfill of existing SQLite data. New application writes set organization IDs. The backfill script is fail-closed: it requires an explicitly approved legacy owner, refuses to proceed if any other user has no membership, and does not infer membership from legacy roles or unrelated workspaces. A complete reviewed user/record ownership mapping is still needed for multi-user legacy migration; the script does not yet accept that mapping as input. It clones vulnerability metadata per organization and verifies no customer-owned rows remain unassigned. A reviewed versioned migration must later make these fields non-null and add database-enforced composite uniqueness and relation-consistency constraints.
 
 ## Main modules
 
