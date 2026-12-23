@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
+  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -12,88 +12,174 @@ model User {
   name          String
   email         String   @unique
   password_hash String
-  role          String   @default("MEMBER")
+  role          String   @default("MEMBER") // Legacy compatibility only; authorization uses membership.role.
   created_at    DateTime @default(now())
 
+  memberships   OrganizationMembership[]
   scans         Scan[]
   assignments   AssetVulnerability[]
   history       RemediationHistory[]
   reports       Report[]
+  createdInvitations OrganizationInvitation[] @relation("InvitationCreator")
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  created_at  DateTime @default(now())
+
+  memberships OrganizationMembership[]
+  assets      Asset[]
+  scans       Scan[]
+  findings    AssetVulnerability[]
+  vulnerabilities Vulnerability[]
+  history     RemediationHistory[]
+  reports     Report[]
+  invitations OrganizationInvitation[]
+
+  @@index([created_at])
+}
+
+model OrganizationMembership {
+  id              String   @id @default(uuid())
+  organization_id String
+  user_id         String
+  role            String   @default("MEMBER") // OWNER, ADMIN, ANALYST, MEMBER
+  created_at      DateTime @default(now())
+
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([organization_id, user_id])
+  @@index([user_id])
 }
 
 model Asset {
-  id          String   @id @default(uuid())
-  hostname    String
-  ip_address  String
-  os          String?
-  criticality String   @default("Medium") // Low, Medium, High, Critical
-  exposure    String   @default("Internal") // Internal, External
-  created_at  DateTime @default(now())
+  id              String   @id @default(uuid())
+  organization_id String?
+  hostname        String
+  ip_address      String
+  os              String?
+  criticality     String   @default("Medium")
+  exposure        String   @default("Internal")
+  created_at      DateTime @default(now())
 
+  organization Organization? @relation(fields: [organization_id], references: [id])
   vulnerabilities AssetVulnerability[]
+
+  @@unique([id, organization_id])
+  @@index([organization_id, ip_address])
+  @@index([organization_id, created_at])
 }
 
 model Scan {
-  id           String   @id @default(uuid())
-  scanner_name String
-  scan_date    DateTime @default(now())
-  imported_by  String
-  created_at   DateTime @default(now())
+  id              String   @id @default(uuid())
+  organization_id String?
+  scanner_name    String
+  scan_date       DateTime @default(now())
+  imported_by     String
+  created_at      DateTime @default(now())
 
-  user         User     @relation(fields: [imported_by], references: [id])
+  organization Organization? @relation(fields: [organization_id], references: [id])
+  user         User           @relation(fields: [imported_by], references: [id])
   vulnerabilities AssetVulnerability[]
+
+  @@unique([id, organization_id])
+  @@index([organization_id, scan_date])
 }
 
 model Vulnerability {
   id                String   @id @default(uuid())
+  organization_id   String?
   cve_id            String?
   title             String
   description       String
-  severity          String // Low, Medium, High, Critical
+  severity          String
   cvss_score        Float?
   remediation_steps String?
-  tags              String? // E.g., "PCI-DSS, ISO-27001"
+  tags              String?
 
-  assets            AssetVulnerability[]
+  organization Organization? @relation(fields: [organization_id], references: [id])
+  assets AssetVulnerability[]
+
+  @@unique([id, organization_id])
+  @@index([organization_id, cve_id])
+  @@index([organization_id, title])
+  @@index([cve_id])
+  @@index([severity])
 }
 
 model AssetVulnerability {
   id               String   @id @default(uuid())
+  organization_id  String?
   asset_id         String
   vulnerability_id String
   scan_id          String
-  status           String   @default("Open") // Open, In Progress, Resolved, Risk Accepted
+  status           String   @default("Open")
   assigned_to      String?
   due_date         DateTime?
   risk_score       Float    @default(0.0)
 
-  asset         Asset         @relation(fields: [asset_id], references: [id])
-  vulnerability Vulnerability @relation(fields: [vulnerability_id], references: [id])
-  scan          Scan          @relation(fields: [scan_id], references: [id])
+  organization Organization? @relation(fields: [organization_id], references: [id])
+  asset         Asset?         @relation(fields: [asset_id, organization_id], references: [id, organization_id])
+  vulnerability Vulnerability? @relation(fields: [vulnerability_id, organization_id], references: [id, organization_id])
+  scan          Scan?          @relation(fields: [scan_id, organization_id], references: [id, organization_id])
   user          User?         @relation(fields: [assigned_to], references: [id])
-
   history       RemediationHistory[]
+
+  @@unique([id, organization_id])
+  @@index([organization_id, asset_id, vulnerability_id])
+  @@index([organization_id, status])
+  @@index([organization_id, risk_score])
 }
 
 model RemediationHistory {
-  id             String   @id @default(uuid())
-  asset_vuln_id  String
-  changed_by     String
-  old_status     String
-  new_status     String
-  notes          String?
-  created_at     DateTime @default(now())
+  id              String   @id @default(uuid())
+  organization_id String?
+  asset_vuln_id   String
+  changed_by      String
+  old_status      String
+  new_status      String
+  notes           String?
+  created_at      DateTime @default(now())
 
-  assetVuln      AssetVulnerability @relation(fields: [asset_vuln_id], references: [id])
-  user           User               @relation(fields: [changed_by], references: [id])
+  organization Organization?    @relation(fields: [organization_id], references: [id])
+  assetVuln    AssetVulnerability? @relation(fields: [asset_vuln_id, organization_id], references: [id, organization_id])
+  user         User               @relation(fields: [changed_by], references: [id])
+
+  @@index([organization_id, created_at])
 }
 
 model Report {
-  id           String   @id @default(uuid())
-  generated_by String
-  report_type  String
-  file_url     String
-  created_at   DateTime @default(now())
+  id              String   @id @default(uuid())
+  organization_id String?
+  generated_by    String
+  report_type     String
+  file_url        String
+  created_at      DateTime @default(now())
 
-  user         User     @relation(fields: [generated_by], references: [id])
+  organization Organization? @relation(fields: [organization_id], references: [id])
+  user         User           @relation(fields: [generated_by], references: [id])
+
+  @@index([organization_id, created_at])
+}
+
+model OrganizationInvitation {
+  id              String   @id @default(uuid())
+  organization_id String
+  email           String
+  role            String
+  token_hash      String   @unique
+  created_by      String
+  expires_at      DateTime
+  accepted_at     DateTime?
+  revoked_at      DateTime?
+  created_at      DateTime @default(now())
+
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+  creator      User         @relation("InvitationCreator", fields: [created_by], references: [id])
+
+  @@index([organization_id, email])
+  @@index([expires_at])
 }

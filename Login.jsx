@@ -1,6 +1,6 @@
 import React, { useState, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
-import { useNavigate, Link } from 'react-router-dom';
+import { AuthContext } from './AuthContext';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { ShieldAlert, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 
 const Login = () => {
@@ -10,6 +10,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -18,7 +19,7 @@ const Login = () => {
     const res = await login(email, password);
     setLoading(false);
     if (res.success) {
-      navigate('/dashboard');
+      navigate(location.state?.from || '/dashboard', { replace: true });
     } else {
       setError(res.message);
     }
@@ -127,7 +128,7 @@ const Login = () => {
 
           <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Don't have an account?{' '}
-            <Link to="/register" style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
+            <Link to="/register" state={{ from: location.state?.from }} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
               Create one
             </Link>
           </div>

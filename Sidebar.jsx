@@ -1,11 +1,31 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert } from 'lucide-react';
-import { AuthContext } from '../context/AuthContext';
+import { LayoutDashboard, Shield, FileText, UploadCloud, LogOut, ShieldAlert, Server, History, BrainCircuit, ClipboardCheck, History as AuditIcon, Users } from 'lucide-react';
+import { AuthContext } from './AuthContext';
+import axios from 'axios';
+import toast from 'react-hot-toast';
 
 const Sidebar = () => {
-  const { user, logout } = useContext(AuthContext);
+  const { user, token, logout, switchWorkspace } = useContext(AuthContext);
+  const [workspaces, setWorkspaces] = useState([]);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!token) return;
+    axios.get('/api/workspaces', { headers: { Authorization: `Bearer ${token}` } })
+      .then(response => setWorkspaces(response.data))
+      .catch(() => toast.error('Unable to load workspaces.'));
+  }, [token]);
+
+  const handleWorkspaceChange = async event => {
+    const result = await switchWorkspace(event.target.value);
+    if (result.success) {
+      toast.success('Workspace switched.');
+      navigate('/dashboard');
+    } else {
+      toast.error(result.message);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -42,6 +62,15 @@ const Sidebar = () => {
         </div>
       </div>
 
+      {workspaces.length > 1 && (
+        <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)' }}>
+          <label htmlFor="workspace-switcher" style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Workspace</label>
+          <select id="workspace-switcher" className="input-field" value={user?.organization?.id || ''} onChange={handleWorkspaceChange} style={{ marginBottom: 0 }}>
+            {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name} · {workspace.role}</option>)}
+          </select>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav style={{ padding: '1rem 0', flex: 1 }}>
         <div style={{ padding: '0 1rem 0.5rem', fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.08em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
@@ -52,6 +81,26 @@ const Sidebar = () => {
           <LayoutDashboard size={18} /> Dashboard
         </NavLink>
 
+        <NavLink to="/assets" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <Server size={18} /> Assets
+        </NavLink>
+
+        <NavLink to="/scans" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <History size={18} /> Scan History
+        </NavLink>
+
+        <NavLink to="/risk-intelligence" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <BrainCircuit size={18} /> Risk Intelligence
+        </NavLink>
+
+        <NavLink to="/remediation" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <ClipboardCheck size={18} /> Remediation Center
+        </NavLink>
+
+        <NavLink to="/audit" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <AuditIcon size={18} /> Audit Timeline
+        </NavLink>
+
         <NavLink to="/vulnerabilities" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
           <Shield size={18} /> Vulnerabilities
         </NavLink>
@@ -60,7 +109,11 @@ const Sidebar = () => {
           <FileText size={18} /> Reports
         </NavLink>
 
-        {(user?.role === 'ADMIN' || user?.role === 'ANALYST') && (
+        <NavLink to="/workspace" className={({ isActive }) => `sidebar-link${isActive ? ' active-link' : ''}`}>
+          <Users size={18} /> Workspace & Team
+        </NavLink>
+
+        {(['OWNER', 'ADMIN', 'ANALYST'].includes(user?.role)) && (
           <>
             <div style={{ padding: '1rem 1rem 0.5rem', fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.08em', color: 'var(--text-muted)', textTransform: 'uppercase', marginTop: '0.5rem' }}>
               Admin

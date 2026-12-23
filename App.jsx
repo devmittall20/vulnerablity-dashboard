@@ -1,19 +1,27 @@
 import React, { useContext } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, AuthContext } from './context/AuthContext';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import ImportScan from './pages/ImportScan';
-import Vulnerabilities from './pages/Vulnerabilities';
-import Reports from './pages/Reports';
-import Sidebar from './components/Sidebar';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, AuthContext } from './AuthContext';
+import Login from './Login';
+import Register from './Register';
+import Dashboard from './Dashboard';
+import ImportScan from './ImportScan';
+import Vulnerabilities from './Vulnerabilities';
+import Reports from './Reports';
+import Assets from './Assets';
+import Scans from './Scans';
+import RiskIntelligence from './RiskIntelligence';
+import RemediationCenter from './RemediationCenter';
+import AuditTimeline from './AuditTimeline';
+import Sidebar from './Sidebar';
+import WorkspaceSettings from './WorkspaceSettings';
+import AcceptInvitation from './AcceptInvitation';
 import { Toaster } from 'react-hot-toast';
 
 const ProtectedRoute = ({ children }) => {
   const { token, loading } = useContext(AuthContext);
+  const location = useLocation();
   if (loading) return <div>Loading...</div>;
-  return token ? children : <Navigate to="/login" />;
+  return token ? children : <Navigate to="/login" state={{ from: location }} replace />;
 };
 
 const DashboardLayout = ({ children }) => {
@@ -54,6 +62,13 @@ function App() {
               </ProtectedRoute>
             } 
           />
+          <Route path="/assets" element={<ProtectedRoute><DashboardLayout><Assets /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/workspace" element={<ProtectedRoute><DashboardLayout><WorkspaceSettings /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/accept-invitation" element={<ProtectedRoute><DashboardLayout><AcceptInvitation /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/scans" element={<ProtectedRoute><DashboardLayout><Scans /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/risk-intelligence" element={<ProtectedRoute><DashboardLayout><RiskIntelligence /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/remediation" element={<ProtectedRoute><DashboardLayout><RemediationCenter /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/audit" element={<ProtectedRoute><DashboardLayout><AuditTimeline /></DashboardLayout></ProtectedRoute>} />
           <Route 
             path="/vulnerabilities" 
             element={
